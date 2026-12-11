@@ -203,7 +203,7 @@ pre{
         <div class="tab" data-target="tab-discuss">💬讨论管理</div>
         <div class="tab" data-target="tab-share">📸日常分享管理</div>
         <div class="tab" data-target="tab-activate">🔢激活数字管理</div>
-        <div class="tab" data-target="tab-intro">进入动画</div>
+        <div class="tab" data-target="tab-intro">开屏设置</div>
     </div>
     <!-- ========== 1.历史书章节管理 ========== -->
     <div class="panel show" id="tab-chapter">
@@ -312,14 +312,15 @@ pre{
     </div>
     <!-- ==========10.进入动画========== -->
     <div class="panel" id="tab-intro">
-        <h2>进入动画设置</h2>
-        <label>开场文字（每行一句，按顺序逐句出现）</label>
+        <h2>开屏设置</h2>
+        <label>开屏文字（每行一句，按顺序逐句出现）</label>
         <textarea id="introLines" class="big" placeholder="所有的词语，都是雨的旋律&#10;在波纹之中回荡着的，是人的梦"></textarea>
         <label>每句文字出现间隔（秒）</label>
         <input type="number" id="introInterval" min="1" max="30" step="0.5" value="3" oninput="updateIntroDurationHint()">
         <div class="intro-note" id="introDurationHint"></div>
 
-        <h2 style="margin-top:28px;">封面图</h2>
+        <h2 style="margin-top:28px;">开屏封面图</h2>
+        <div class="intro-note">这张图同时用于雨景模糊背景和文字结束后的最终封面。</div>
         <label>封面图片地址</label>
         <input id="introCoverUrl" placeholder="https://... 或 assets/intro-cover.jpg" oninput="updateIntroCoverPreview()">
         <div class="btns" style="margin-top:10px;">
@@ -327,6 +328,17 @@ pre{
             <button class="btn-default" onclick="uploadIntroCover(this)">上传封面图</button>
         </div>
         <img id="introCoverPreview" class="cover-preview" alt="封面预览">
+
+        <h2 style="margin-top:28px;">开屏音乐</h2>
+        <label>音乐地址（留空则不播放）</label>
+        <input id="introMusicUrl" placeholder="https://... mp3 / m4a / ogg">
+        <div class="btns" style="margin-top:10px;">
+            <input type="file" id="introMusicFile" accept="audio/*" style="max-width:280px;">
+            <button class="btn-default" onclick="uploadIntroMusic(this)">上传音乐</button>
+            <button class="btn-default" onclick="previewIntroMusic()">试听</button>
+            <button class="btn-default" onclick="clearIntroMusic()">清除</button>
+        </div>
+        <div class="intro-note">建议使用 mp3 格式，文件越小打开越快。</div>
 
         <label style="margin-top:22px;">显示模式</label>
         <select id="introCoverMode" onchange="toggleIntroSchedule()">
@@ -342,7 +354,7 @@ pre{
 
         <div class="btns" style="margin-top:26px;">
             <button class="btn-primary" onclick="saveIntroSettings()">保存设置</button>
-            <button class="btn-default" onclick="window.open('index.html','_blank')">预览动画</button>
+            <button class="btn-default" onclick="window.open('index.html?intro=1','_blank')">预览动画</button>
         </div>
         <div class="intro-note" id="introSaveTip"></div>
     </div>
@@ -1158,6 +1170,7 @@ const INTRO_DEFAULT = {
     lines: ['所有的词语，都是雨的旋律', '在波纹之中回荡着的，是人的梦', '透过未知的梦境，我们终将理解……'],
     interval: 3,
     cover: 'assets/intro-cover.jpg',
+    music: '',
     mode: 'always',
     schedules: []
 };
@@ -1174,6 +1187,7 @@ function normalizeIntroConfig(raw){
     if(cfg.lines.length === 0) cfg.lines = INTRO_DEFAULT.lines.slice();
     cfg.interval = Math.min(30, Math.max(1, Number(cfg.interval) || 3));
     cfg.cover = String(cfg.cover || '').trim() || INTRO_DEFAULT.cover;
+    cfg.music = String(cfg.music || '').trim();
     cfg.mode = cfg.mode === 'schedule' ? 'schedule' : 'always';
     cfg.schedules = (Array.isArray(cfg.schedules) ? cfg.schedules : []).filter(s =>
         s && introTimeToMin(s.start) !== null && introTimeToMin(s.end) !== null && s.cover
@@ -1211,6 +1225,8 @@ async function loadIntroSettings(){
     document.getElementById('introLines').value = cfg.lines.join('\n');
     document.getElementById('introInterval').value = cfg.interval;
     document.getElementById('introCoverUrl').value = cfg.cover;
+    document.getElementById('introMusicUrl').value = cfg.music || '';
+    document.getElementById('introMusicFile').value = '';
     document.getElementById('introCoverMode').value = cfg.mode;
     renderIntroSchedules(cfg.schedules);
     toggleIntroSchedule();
@@ -1312,6 +1328,39 @@ async function uploadScheduleCover(btn){
         btn.textContent = '上传';
     }
 }
+async function uploadIntroMusic(btn){
+    const input = document.getElementById('introMusicFile');
+    if(!input.files[0]) return alert('请先选择音频文件');
+    btn.disabled = true;
+    btn.textContent = '上传中...';
+    try{
+        const url = await uploadIntroImageFile(input.files[0], 'videos');
+        document.getElementById('introMusicUrl').value = url;
+        input.value = '';
+        alert('音乐上传成功，请点击“保存设置”生效');
+    }catch(e){
+        alert('上传失败：' + e.message);
+    }finally{
+        btn.disabled = false;
+        btn.textContent = '上传音乐';
+    }
+}
+function previewIntroMusic(){
+    const url = document.getElementById('introMusicUrl').value.trim();
+    if(!url) return alert('请先填写或上传音乐');
+    try{
+        const audio = new Audio(url);
+        audio.volume = 0.6;
+        const p = audio.play();
+        if(p && p.catch) p.catch(err => alert('无法播放：' + (err.message || '地址或格式无效')));
+    }catch(e){
+        alert('无法播放：' + e.message);
+    }
+}
+function clearIntroMusic(){
+    document.getElementById('introMusicUrl').value = '';
+    document.getElementById('introMusicFile').value = '';
+}
 function collectIntroSettings(){
     const lines = document.getElementById('introLines').value.split('\n').map(s => s.trim()).filter(Boolean);
     if(lines.length === 0) return alert('请至少填写一行开场文字'), null;
@@ -1320,6 +1369,7 @@ function collectIntroSettings(){
     if(!isFinite(interval) || interval < 1 || interval > 30) return alert('间隔时间需在 1 到 30 秒之间'), null;
     const cover = document.getElementById('introCoverUrl').value.trim();
     if(!cover) return alert('请填写或上传封面图'), null;
+    const music = document.getElementById('introMusicUrl').value.trim();
     const mode = document.getElementById('introCoverMode').value === 'schedule' ? 'schedule' : 'always';
 
     const schedules = [];
@@ -1345,7 +1395,7 @@ function collectIntroSettings(){
     if(mode === 'schedule' && introSchedulesOverlap(schedules)){
         if(!confirm('时间段之间存在重叠，重叠部分将使用靠前的时间段。仍要保存吗？')) return null;
     }
-    return { lines, interval, cover, mode, schedules };
+    return { lines, interval, cover, music, mode, schedules };
 }
 function introSchedulesOverlap(schedules){
     const segs = [];

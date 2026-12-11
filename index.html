@@ -27,44 +27,102 @@ body{
     background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
 }
-/* ---- 顶部导航（玻璃） ---- */
-.site-header{
-    position:sticky;top:0;z-index:100;
-    background: rgba(62,39,35,0.55);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    border-bottom:1px solid rgba(255,255,255,0.12);
-    box-shadow:0 4px 24px rgba(0,0,0,0.10);
-    color:#fff;
+/* ---- 底部玻璃导航 ---- */
+.dock{
+    position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));
+    transform:translateX(-50%);z-index:200;
+    width:min(560px,calc(100% - 24px));font-size:0.95em;
 }
-.header-inner{max-width:1200px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;}
-.logo{font-size:1.3em;font-weight:700;white-space:nowrap;flex-shrink:0;}
-.main-nav{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none;}
-.main-nav::-webkit-scrollbar{display:none;}
-.nav-item{
-    color:rgba(255,255,255,0.85);text-decoration:none;padding:8px 14px;border-radius:20px;
-    font-size:0.95em;white-space:nowrap;cursor:pointer;flex-shrink:0;transition:.2s;
-    border:1px solid transparent;
+.dock-panel{
+    position:absolute;left:0;right:0;bottom:calc(100% + 10px);
+    display:flex;flex-direction:column;
+    background:rgba(255,255,255,0.58);
+    backdrop-filter:saturate(180%) blur(24px);
+    -webkit-backdrop-filter:saturate(180%) blur(24px);
+    border:1px solid rgba(255,255,255,0.72);
+    border-radius:24px;
+    box-shadow:0 18px 50px rgba(31,38,135,0.16);
+    padding:12px 12px 6px;
+    max-height:calc(100vh - 130px);
+    opacity:0;transform:translateY(10px) scale(0.985);pointer-events:none;
+    transition:opacity .28s ease, transform .32s cubic-bezier(.2,.8,.2,1);
 }
-.nav-item:hover{background:rgba(255,255,255,0.18);color:#fff;}
-.nav-item.active{background:rgba(255,255,255,0.28);color:#fff;font-weight:600;border-color:rgba(255,255,255,0.35);}
-.admin-link{
-    color:#ffcc80;text-decoration:none;font-size:0.9em;border:1px solid rgba(255,204,128,0.7);
-    padding:6px 12px;border-radius:20px;white-space:nowrap;flex-shrink:0;transition:.2s;
-    backdrop-filter: blur(8px);
-}
-.admin-link:hover{background:#ffcc80;color:#3e2723;}
-#onlineUsers{display:flex;align-items:center;gap:6px;font-size:0.85em;color:rgba(255,255,255,0.85);margin-left:12px;cursor:pointer;}
+.dock.open .dock-panel{opacity:1;transform:none;pointer-events:auto;}
+.dock-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 6px 10px;}
+.dock-title{font-weight:700;color:#3e2723;font-size:1.05em;letter-spacing:0.02em;}
+.dock-online{display:flex;align-items:center;gap:6px;font-size:0.85em;color:#6d4c41;cursor:pointer;}
 .online-dot{width:8px;height:8px;background:#4caf50;border-radius:50%;display:inline-block;animation:pulse 2s infinite;}
 @keyframes pulse{0%{opacity:1;}50%{opacity:.5;}100%{opacity:1;}}
-.user-bar{display:flex;align-items:center;gap:10px;flex-shrink:0;font-size:0.9em;}
-.user-bar a{color:rgba(255,255,255,0.85);text-decoration:none;padding:4px 8px;border-radius:6px;transition:.2s;}
-.user-bar a:hover{background:rgba(255,255,255,0.18);color:#fff;}
-.nav-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;}
-.user-bar-logged{display:flex;align-items:center;gap:8px;}
+.dock-nav{
+    display:flex;flex-direction:column;gap:6px;
+    overflow-y:auto;overscroll-behavior:contain;
+    max-height:46vh;padding:2px;
+    scrollbar-width:thin;
+}
+.dock-nav::-webkit-scrollbar{width:4px;}
+.dock-nav::-webkit-scrollbar-thumb{background:rgba(141,110,99,0.35);border-radius:4px;}
+.dock-nav-item{
+    display:flex;align-items:center;gap:12px;width:100%;
+    padding:12px 14px;border-radius:16px;
+    border:1px solid transparent;
+    background:rgba(255,255,255,0.28);
+    color:#3e2723;font-size:1em;font-family:inherit;text-align:left;
+    cursor:pointer;transition:.18s;
+}
+.dock-nav-item:hover{background:rgba(255,255,255,0.62);}
+.dock-nav-item.active{background:rgba(141,110,99,0.16);border-color:rgba(141,110,99,0.28);font-weight:600;}
+.dock-nav-icon{width:22px;text-align:center;flex-shrink:0;}
+.dock-nav-name{flex:1;}
+.dock-nav-arrow{color:#a1887f;font-size:1.1em;line-height:1;}
+.dock-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    border-top:1px solid rgba(141,110,99,0.16);
+    margin-top:10px;padding:10px 6px 4px;
+}
+.dock-foot .user-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.9em;color:#3e2723;}
+.dock-foot .user-bar a{display:inline-flex;align-items:center;gap:6px;color:#5d4037;text-decoration:none;padding:5px 9px;border-radius:10px;transition:.18s;}
+.dock-foot .user-bar a:hover{background:rgba(255,255,255,0.6);}
+.dock-foot .user-bar img{width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0;}
+.dock-foot .admin-link{color:#8d6e63;text-decoration:none;font-size:0.85em;border:1px solid rgba(141,110,99,0.4);padding:6px 12px;border-radius:999px;transition:.18s;}
+.dock-foot .admin-link:hover{background:rgba(141,110,99,0.12);}
+.dock-bar{
+    display:flex;align-items:center;gap:10px;padding:8px;border-radius:999px;
+    background:rgba(255,255,255,0.58);
+    backdrop-filter:saturate(180%) blur(24px);
+    -webkit-backdrop-filter:saturate(180%) blur(24px);
+    border:1px solid rgba(255,255,255,0.72);
+    box-shadow:0 12px 36px rgba(31,38,135,0.18);
+}
+.dock-toggle{
+    width:42px;height:42px;border-radius:50%;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(255,255,255,0.8);
+    background:rgba(255,255,255,0.45);
+    color:#4e342e;cursor:pointer;transition:.2s;
+}
+.dock-toggle:hover{background:rgba(255,255,255,0.78);}
+.dock-toggle svg{width:20px;height:20px;transition:transform .3s ease;}
+.dock.open .dock-toggle svg{transform:rotate(180deg);}
+.dock-current{flex:1;min-width:0;padding:0 4px;cursor:pointer;line-height:1.15;}
+.dock-current small{display:block;font-size:0.7em;letter-spacing:0.14em;color:#8d6e63;margin-bottom:2px;}
+.dock-current span{display:block;font-weight:600;color:#3e2723;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dock-user{
+    width:42px;height:42px;border-radius:50%;flex-shrink:0;overflow:hidden;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,0.45);
+    border:1px solid rgba(255,255,255,0.8);
+}
+.dock-user img{width:100%;height:100%;object-fit:cover;}
+.dock-user svg{width:20px;height:20px;color:#6d4c41;}
+.avatar-fallback{
+    width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#d7ccc8,#efebe9);
+    color:#5d4037;font-weight:600;font-size:0.95em;
+}
+.dock-foot .avatar-fallback{width:26px;height:26px;border-radius:50%;font-size:0.8em;flex-shrink:0;}
 
 /* ---- 主内容 ---- */
-.module-content{max-width:1200px;margin:0 auto;padding:20px 16px;min-height:calc(100vh - 56px);}
+.module-content{max-width:1200px;margin:0 auto;padding:20px 16px 130px;min-height:100vh;}
 .empty{text-align:center;padding:60px 20px;color:#8a7f76;font-size:1.05em;}
 
 /* ---- 通用玻璃卡片 ---- */
@@ -346,6 +404,30 @@ textarea.big{min-height:200px;}
     background:linear-gradient(rgba(255,255,255,0.85),rgba(255,255,255,0));
     animation:introPulse 2.4s ease-in-out infinite;
 }
+.intro-skip{
+    position:absolute;top:max(16px,3vh);right:max(16px,3vw);z-index:4;
+    padding:9px 18px;border-radius:999px;
+    border:1px solid rgba(255,255,255,0.3);
+    background:rgba(18,24,32,0.32);
+    backdrop-filter:blur(12px);
+    color:rgba(255,255,255,0.9);font-size:14px;letter-spacing:0.14em;
+    font-family:inherit;cursor:pointer;transition:.2s;
+}
+.intro-skip:hover{background:rgba(255,255,255,0.18);}
+.intro-sound{
+    position:absolute;top:max(16px,3vh);left:max(16px,3vw);z-index:4;
+    width:40px;height:40px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(255,255,255,0.3);
+    background:rgba(18,24,32,0.32);
+    backdrop-filter:blur(12px);
+    color:rgba(255,255,255,0.9);cursor:pointer;transition:.2s;
+}
+.intro-sound svg{width:19px;height:19px;}
+.intro-sound .icon-off{display:none;}
+.intro-sound.muted .icon-on{display:none;}
+.intro-sound.muted .icon-off{display:block;}
+.intro-sound:hover{background:rgba(255,255,255,0.18);}
 @keyframes introPulse{
     0%,100%{opacity:0.35;transform:scaleY(0.7);}
     50%{opacity:1;transform:scaleY(1);}
@@ -356,11 +438,11 @@ textarea.big{min-height:200px;}
 
 /* ---- 手机端 ---- */
 @media (max-width:768px){
-    .header-inner{padding:10px 12px;}
-    .logo{font-size:1.1em;}
-    .nav-item{font-size:0.9em;padding:6px 10px;}
-    .admin-link{font-size:0.85em;padding:5px 10px;}
-    .module-content{padding:12px;}
+    .dock{width:calc(100% - 20px);bottom:max(10px,env(safe-area-inset-bottom));}
+    .dock-nav{max-height:40vh;}
+    .dock-current small{display:none;}
+    .dock-title{font-size:1em;}
+    .module-content{padding:12px 12px 120px;}
     .generic-page{padding:16px;}
     .generic-page h1{font-size:1.4em;}
     .book-layout{flex-direction:column;}
@@ -379,7 +461,6 @@ textarea.big{min-height:200px;}
     .item-row > div:last-child{margin-top:10px;}
     input, textarea, select{font-size:16px;}
     .post-images img{height:150px;}
-    #onlineUsers{display:none;}
 }
 </style>
 </head>
@@ -390,19 +471,42 @@ textarea.big{min-height:200px;}
     <canvas id="rainCanvas"></canvas>
     <div class="intro-lines" id="introLines"></div>
     <div class="intro-enter" id="introEnter">轻触进入</div>
+    <button class="intro-skip" id="introSkip">跳过</button>
+    <button class="intro-sound" id="introSound" aria-label="开屏音乐开关">
+        <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18 6a8 8 0 010 12"/>
+        </svg>
+        <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M16 9l5 6"/><path d="M21 9l-5 6"/>
+        </svg>
+    </button>
 </div>
-<header class="site-header">
-    <div class="header-inner">
-        <h1 class="logo">🏫 280班</h1>
-        <nav class="main-nav" id="mainNav"></nav>
-        <div id="onlineUsers" onclick="showOnlineUsers()">
-            <span class="online-dot"></span>
-            <span id="onlineCount">1</span> 人在线
+<nav class="dock" id="dock">
+    <div class="dock-panel" id="dockPanel">
+        <div class="dock-panel-head">
+            <span class="dock-title">280班</span>
+            <span class="dock-online" onclick="showOnlineUsers()">
+                <span class="online-dot"></span>
+                <span id="onlineCount">1</span> 人在线
+            </span>
         </div>
-        <div class="user-bar" id="userBar"></div>
-        <a href="admin.html" class="admin-link">管理</a>
+        <div class="dock-nav" id="mainNav"></div>
+        <div class="dock-foot">
+            <div class="user-bar" id="userBar"></div>
+            <a href="admin.html" class="admin-link">管理</a>
+        </div>
     </div>
-</header>
+    <div class="dock-bar">
+        <button class="dock-toggle" id="dockToggle" onclick="toggleDock()" aria-label="展开导航">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>
+        </button>
+        <div class="dock-current" onclick="toggleDock()">
+            <small>当前板块</small>
+            <span id="dockCurrent">历史书</span>
+        </div>
+        <div class="dock-user" id="dockAvatar" onclick="toggleDock()" aria-label="用户"></div>
+    </div>
+</nav>
 <main class="module-content" id="moduleContent"></main>
 <div class="img-overlay" id="imgOverlay" onclick="closeOverlay()">
     <img id="overlayImg" src="" />
@@ -455,23 +559,32 @@ function refreshUserStatus(){
     loginUser = raw ? JSON.parse(raw) : null;
     renderUserBar();
 }
+function avatarFallback(user){
+    const initial = user && user.nickname ? String(user.nickname).trim().slice(0, 1) : '我';
+    return `<span class="avatar-fallback">${escapeHtml(initial || '我')}</span>`;
+}
+function avatarMarkup(user, cls){
+    const src = user && user.avatar ? String(user.avatar).trim() : '';
+    if(!src) return avatarFallback(user);
+    const initial = escapeHtml(((user.nickname || '我') + '').trim().slice(0, 1) || '我');
+    return `<img class="${cls}" src="${escapeHtml(src)}" alt="头像" onerror="this.style.display='none';var f=this.nextElementSibling;if(f)f.style.display='flex';"><span class="avatar-fallback" style="display:none">${initial}</span>`;
+}
 function renderUserBar(){
     const bar = document.getElementById('userBar');
+    const dockAvatar = document.getElementById('dockAvatar');
     if(!loginUser){
         bar.innerHTML = `<a href="login.html">登录</a><a href="register.html">注册</a>`;
-    }else{
-        const avatarSrc = loginUser.avatar ? escapeHtml(loginUser.avatar) : '';
-        bar.innerHTML = `
-            <div class="user-bar-logged">
-                <a href="profile.html" style="display:flex;align-items:center;gap:6px;color:unset;text-decoration:none;">
-                    ${avatarSrc ? `<img class="nav-avatar" src="${avatarSrc}" alt="头像">` : '👤'}
-                    <span>${escapeHtml(loginUser.nickname)}</span>
-                </a>
-            </div>
-            <a href="profile.html">个人主页</a>
-            <a href="javascript:logout()">退出</a>
-        `;
+        if(dockAvatar){
+            dockAvatar.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg>`;
+        }
+        return;
     }
+    bar.innerHTML = `
+        <a href="profile.html">${avatarMarkup(loginUser, '')}<span>${escapeHtml(loginUser.nickname || '用户')}</span></a>
+        <a href="profile.html">个人主页</a>
+        <a href="javascript:logout()">退出</a>
+    `;
+    if(dockAvatar) dockAvatar.innerHTML = avatarMarkup(loginUser, '');
 }
 function logout(){
     localStorage.removeItem('userInfo');
@@ -621,15 +734,37 @@ function registerModule(mod){ modules[mod.id] = mod; }
 let currentModuleId = null;
 function renderNav(){
     const navEl = document.getElementById('mainNav');
-    navEl.innerHTML = Object.values(modules).map(m =>
-        `<div class="nav-item ${currentModuleId === m.id ? 'active' : ''}" onclick="openModule('${m.id}')">${m.icon} ${m.name}</div>`
-    ).join('');
+    navEl.innerHTML = Object.values(modules).map(m => `
+        <button class="dock-nav-item ${currentModuleId === m.id ? 'active' : ''}" onclick="openModule('${m.id}')">
+            <span class="dock-nav-icon">${m.icon}</span>
+            <span class="dock-nav-name">${escapeHtml(m.name)}</span>
+            <span class="dock-nav-arrow">›</span>
+        </button>
+    `).join('');
+    const active = modules[currentModuleId];
+    const currentEl = document.getElementById('dockCurrent');
+    if(currentEl && active) currentEl.textContent = active.name;
 }
+function toggleDock(){
+    const dock = document.getElementById('dock');
+    if(dock) dock.classList.toggle('open');
+}
+function closeDock(){
+    const dock = document.getElementById('dock');
+    if(dock) dock.classList.remove('open');
+}
+document.addEventListener('click', e => {
+    if(!e.target.closest('#dock')) closeDock();
+});
+document.addEventListener('keydown', e => {
+    if(e.key === 'Escape') closeDock();
+});
 async function openModule(id){
     const mod = modules[id];
     if(!mod) return;
     currentModuleId = id;
     renderNav();
+    closeDock();
     const contentBox = document.getElementById('moduleContent');
     if(mod.render) contentBox.innerHTML = mod.render({});
     if(mod.init && typeof mod.init === 'function') await mod.init({});
@@ -1284,6 +1419,7 @@ const INTRO_DEFAULT = {
     lines: ['所有的词语，都是雨的旋律', '在波纹之中回荡着的，是人的梦', '透过未知的梦境，我们终将理解……'],
     interval: 3,
     cover: 'assets/intro-cover.jpg',
+    music: '',
     mode: 'always',
     schedules: []
 };
@@ -1300,6 +1436,7 @@ function normalizeIntroConfig(raw){
     if(cfg.lines.length === 0) cfg.lines = INTRO_DEFAULT.lines.slice();
     cfg.interval = Math.min(30, Math.max(1, Number(cfg.interval) || 3));
     cfg.cover = String(cfg.cover || '').trim() || INTRO_DEFAULT.cover;
+    cfg.music = String(cfg.music || '').trim();
     cfg.mode = cfg.mode === 'schedule' ? 'schedule' : 'always';
     cfg.schedules = (Array.isArray(cfg.schedules) ? cfg.schedules : []).filter(s =>
         s && introTimeToMin(s.start) !== null && introTimeToMin(s.end) !== null && s.cover
@@ -1412,11 +1549,44 @@ function startIntro(cfg){
     const bg = document.getElementById('introBg');
     const linesWrap = document.getElementById('introLines');
     const enterEl = document.getElementById('introEnter');
+    const skipBtn = document.getElementById('introSkip');
+    const soundBtn = document.getElementById('introSound');
     const cover = pickIntroCover(cfg);
 
     bg.style.backgroundImage = `url("${cover.replace(/"/g, '%22')}")`;
     const preload = new Image();
     preload.src = cover;
+
+    let audio = null;
+    const musicUrl = (cfg.music || '').trim();
+    if(musicUrl){
+        audio = new Audio(musicUrl);
+        audio.loop = true;
+        audio.volume = 0.55;
+        audio.preload = 'auto';
+        const tryPlay = () => {
+            const p = audio.play();
+            if(p && p.catch) p.catch(() => {});
+        };
+        tryPlay();
+        const unlock = () => {
+            tryPlay();
+            window.removeEventListener('pointerdown', unlock);
+            window.removeEventListener('keydown', unlock);
+        };
+        window.addEventListener('pointerdown', unlock);
+        window.addEventListener('keydown', unlock);
+        if(soundBtn){
+            soundBtn.style.display = 'flex';
+            soundBtn.addEventListener('click', e => {
+                e.stopPropagation();
+                audio.muted = !audio.muted;
+                soundBtn.classList.toggle('muted', audio.muted);
+            });
+        }
+    }else if(soundBtn){
+        soundBtn.style.display = 'none';
+    }
 
     const interval = cfg.interval * 1000;
     const total = cfg.lines.length * interval;
@@ -1464,11 +1634,23 @@ function startIntro(cfg){
         enterEl.classList.add('show');
     }, total + 1500));
 
+    function stopMusic(){
+        if(!audio) return;
+        const fade = setInterval(() => {
+            audio.volume = Math.max(0, audio.volume - 0.07);
+            if(audio.volume <= 0.001){
+                clearInterval(fade);
+                audio.pause();
+            }
+        }, 60);
+    }
+
     let entered = false;
-    function enterIntro(){
-        if(entered || !canEnter) return;
+    function enterIntro(force){
+        if(entered || (!canEnter && !force)) return;
         entered = true;
         timers.forEach(clearTimeout);
+        stopMusic();
         screen.classList.add('leaving');
         document.body.style.overflow = '';
         setTimeout(() => {
@@ -1476,16 +1658,36 @@ function startIntro(cfg){
             screen.remove();
         }, 1100);
     }
-    screen.addEventListener('click', enterIntro);
-    screen.addEventListener('touchstart', enterIntro, { passive: true });
+    if(skipBtn){
+        skipBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            enterIntro(true);
+        });
+    }
+    screen.addEventListener('click', () => enterIntro(false));
+    screen.addEventListener('touchstart', () => enterIntro(false), { passive: true });
     window.addEventListener('keydown', e => {
+        if(e.key === 'Escape'){
+            enterIntro(true);
+            return;
+        }
         if(e.key === 'Enter' || e.key === ' '){
-            enterIntro();
+            enterIntro(false);
         }
     });
 }
 (async function(){
+    const screen = document.getElementById('introScreen');
+    const forced = new URLSearchParams(location.search).get('intro') === '1';
+    let played = false;
+    try{ played = sessionStorage.getItem('intro_session_played') === '1'; }catch(e){}
+    if(played && !forced){
+        if(screen) screen.remove();
+        document.body.style.overflow = '';
+        return;
+    }
     document.body.style.overflow = 'hidden';
+    try{ sessionStorage.setItem('intro_session_played', '1'); }catch(e){}
     const cfg = await fetchIntroConfig();
     startIntro(cfg);
 })();
