@@ -1520,16 +1520,17 @@ function startIntro(cfg){
 }
 (async function(){
     const screen = document.getElementById('introScreen');
-    const forced = new URLSearchParams(location.search).get('intro') === '1';
-    let played = false;
-    try{ played = sessionStorage.getItem('intro_session_played') === '1'; }catch(e){}
-    if(played && !forced){
+    const params = new URLSearchParams(location.search);
+    const forced = params.get('intro') === '1';
+    const suppressed = params.get('intro') === '0';
+    const ref = document.referrer || '';
+    const fromInternalPage = ref.startsWith(location.origin);
+    if(suppressed || (fromInternalPage && !forced)){
         if(screen) screen.remove();
         document.body.style.overflow = '';
         return;
     }
     document.body.style.overflow = 'hidden';
-    try{ sessionStorage.setItem('intro_session_played', '1'); }catch(e){}
     const cfg = await fetchIntroConfig();
     startIntro(cfg);
 })();
