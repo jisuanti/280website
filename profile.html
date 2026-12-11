@@ -113,24 +113,9 @@ body{
     .p-actions{display:flex;justify-content:center;}
 }
 </style>
+<link rel="stylesheet" href="site-nav.css">
 </head>
 <body>
-<header class="site-header">
-    <div class="header-inner">
-        <h1 class="logo">🏫 280班</h1>
-        <nav class="main-nav" id="mainNav">
-            <div class="nav-item" onclick="location.href='index.html'">🏠 首页</div>
-            <div class="nav-item" onclick="location.href='index.html'">📖历史书</div>
-            <div class="nav-item" onclick="location.href='index.html'">📋公告栏</div>
-            <div class="nav-item" onclick="location.href='index.html'">📖小说</div>
-            <div class="nav-item" onclick="location.href='index.html'">💬讨论</div>
-            <div class="nav-item" onclick="location.href='index.html'">📸日常分享</div>
-            <div class="nav-item" onclick="location.href='userlist.html'">👥 用户列表</div>
-        </nav>
-        <div class="user-bar" id="userBar"></div>
-        <a href="admin.html" class="admin-link">管理</a>
-    </div>
-</header>
 
 <main class="module-content">
     <div class="profile-card" id="profileCard"></div>
@@ -143,7 +128,9 @@ body{
     <div id="pContent"><div class="empty">加载中…</div></div>
 </main>
 
+<script src="site-nav.js"></script>
 <script>
+window.SITE_NAV_PAGE = '个人主页';
 const SUPABASE_URL = 'https://gbktpjnitqpwomcprrol.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdia3Rwam5pdHFwd29tY3Bycm9sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MTk2NDIsImV4cCI6MjA5ODk5NTY0Mn0.TIp9NAdDRZrI16Jq_no7Ga9EpX7ooc6b5Ck7r-sNqww';
 let loginUser = null, profileUser = null, isSelf = false;
@@ -212,22 +199,7 @@ function compressImage(file, maxSize){
     });
 }
 function renderUserBar(){
-    const bar = document.getElementById('userBar');
-    if(!loginUser){
-        bar.innerHTML = `<a href="login.html">登录</a><a href="register.html">注册</a>`;
-    }else{
-        const avatarSrc = loginUser.avatar ? escapeHtml(loginUser.avatar) : '';
-        bar.innerHTML = `
-            <div class="user-bar-logged">
-                <a href="profile.html" style="display:flex;align-items:center;gap:6px;color:unset;text-decoration:none;">
-                    ${avatarSrc ? `<img class="nav-avatar" src="${avatarSrc}" alt="头像">` : '👤'}
-                    <span>${escapeHtml(loginUser.nickname)}</span>
-                </a>
-            </div>
-            <a href="profile.html">个人主页</a>
-            <a href="javascript:logout()">退出</a>
-        `;
-    }
+    if(window.SiteNav) SiteNav.setUser(loginUser);
 }
 function logout(){
     localStorage.removeItem('userInfo');
@@ -237,6 +209,9 @@ async function init(){
     const raw = localStorage.getItem('userInfo');
     loginUser = raw ? JSON.parse(raw) : null;
     renderUserBar();
+    if(window.SiteNav && loginUser){
+        SiteNav.syncUser().then(u => { if(u) loginUser = u; });
+    }
 
     const params = new URLSearchParams(location.search);
     let targetId = params.get('uid');
