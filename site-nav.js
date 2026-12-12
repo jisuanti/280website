@@ -40,6 +40,26 @@
         if(!src) return `<span class="avatar-fallback">${initialOf(u)}</span>`;
         return `<img src="${escapeHtml(src)}" alt="头像" onerror="this.style.display='none';var f=this.nextElementSibling;if(f)f.style.display='flex';"><span class="avatar-fallback" style="display:none">${initialOf(u)}</span>`;
     }
+    // 全局头像加载兜底：外链头像失效（403/防盗链/过期）时自动替换为占位，避免裂图
+    document.addEventListener('error', function(e){
+        const img = e.target;
+        if(!img || img.tagName !== 'IMG') return;
+        if(img.getAttribute('onerror')) return; // 已有自定义兜底，交给原处理（如导航栏首字母）
+        const own = String(img.className || '');
+        const parentCls = String((img.parentElement && img.parentElement.className) || '');
+        if(!/avatar/i.test(own) && !/avatar/i.test(parentCls)) return;
+        if(img.dataset.avatarGuarded) return;
+        img.dataset.avatarGuarded = '1';
+        try{
+            const fb = document.createElement('span');
+            fb.className = own;
+            fb.textContent = '👤';
+            fb.style.display = 'inline-flex';
+            fb.style.alignItems = 'center';
+            fb.style.justifyContent = 'center';
+            img.replaceWith(fb);
+        }catch(err){ img.style.display = 'none'; }
+    }, true);
     function personSvg(){
         return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg>`;
     }
