@@ -261,7 +261,6 @@ textarea.big{min-height:200px;}
     transition:opacity 1s ease;
 }
 #introScreen.ready{cursor:pointer;}
-#introScreen.leaving{opacity:0;pointer-events:none;}
 .intro-bg{
     position:absolute;inset:-6%;
     background-color:#0b1017;
@@ -299,7 +298,12 @@ textarea.big{min-height:200px;}
 }
 #rainCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:blur(0.6px);opacity:0;transition:opacity 2.2s ease;}
 #introScreen.rain-on #rainCanvas{opacity:1;}
-#introScreen.rain-off #rainCanvas{opacity:0;}
+.intro-fade{
+    position:fixed;inset:0;z-index:10000;background:#000;
+    opacity:0;pointer-events:none;
+    transition:opacity .55s ease;
+}
+.intro-fade.on{opacity:1;}
 .intro-lines{position:absolute;inset:0;pointer-events:none;z-index:3;}
 .intro-line{
     position:absolute;left:50%;top:50%;
@@ -376,6 +380,7 @@ textarea.big{min-height:200px;}
 <link rel="stylesheet" href="site-nav.css">
 </head>
 <body>
+<div class="intro-fade" id="introFade"></div>
 <div id="introScreen">
     <div class="intro-bg" id="introBg"></div>
     <div class="intro-shade"></div>
@@ -1353,6 +1358,7 @@ function createRain(canvas){
         { len:[35, 85],  speed:[20, 32], alpha:[0.15, 0.30], width:1.2 }
     ];
     let w = 0, h = 0, drops = [], intensity = 0.6, raf = null;
+    let fade = 1, fadeAt = 0, fadeDur = 0;
     function makeDrop(initial){
         const r = Math.random();
         const layer = r < 0.45 ? 0 : (r < 0.8 ? 1 : 2);
@@ -1379,6 +1385,12 @@ function createRain(canvas){
     }
     function loop(){
         ctx.clearRect(0, 0, w, h);
+        // 渐渐停雨：每一滴的不透明度整体衰减，落到没有
+        if(fadeDur){
+            const k = Math.min(1, (performance.now() - fadeAt) / fadeDur);
+            fade = Math.pow(1 - k, 1.25);
+            if(k >= 1){ fade = 0; raf = null; return; }
+        }
         ctx.lineCap = 'round';
         const count = Math.floor(drops.length * intensity);
         for(let i = 0; i < count; i++){
@@ -1391,7 +1403,7 @@ function createRain(canvas){
             }
             const dx = d.len * 0.24;
             ctx.beginPath();
-            ctx.strokeStyle = `rgba(214,230,248,${d.alpha})`;
+            ctx.strokeStyle = `rgba(214,230,248,${d.alpha * fade})`;
             ctx.lineWidth = d.width;
             ctx.moveTo(d.x, d.y);
             ctx.lineTo(d.x - dx, d.y - d.len);
@@ -1404,6 +1416,11 @@ function createRain(canvas){
     loop();
     return {
         setIntensity(v){ intensity = Math.max(0, Math.min(1, v)); },
+        stop(ms){
+            if(fadeDur) return;
+            fadeDur = Math.max(200, ms || 2800);
+            fadeAt = performance.now();
+        },
         destroy(){
             cancelAnimationFrame(raf);
             window.removeEventListener('resize', resize);
@@ -1506,8 +1523,8 @@ function startIntro(cfg){
         timers.forEach(clearTimeout);
         timers.length = 0;
         lineEls.forEach(el => { el.classList.remove('show'); el.classList.add('out'); });
-        screen.classList.add('revealed', 'rain-off');
-        rain.setIntensity(0);
+        screen.classList.add('revealed');
+        rain.stop(instant ? 700 : 3000);
         bg.style.filter = '';
         if(instant){
             canEnter = true;
@@ -1548,12 +1565,20 @@ function startIntro(cfg){
         phase = 'done';
         timers.forEach(clearTimeout);
         stopMusic();
-        screen.classList.add('leaving');
         document.body.style.overflow = '';
+        // 先黑屏，再切到界面
+        const black = document.getElementById('introFade');
+        if(black) black.classList.add('on');
         setTimeout(() => {
             rain.destroy();
-            screen.remove();
-        }, 1100);
+            if(screen) screen.remove();
+        }, 580);
+        setTimeout(() => {
+            if(black) black.classList.remove('on');
+        }, 900);
+        setTimeout(() => {
+            if(black) black.remove();
+        }, 1700);
     }
     function handleTap(){
         if(phase === 'lines') jumpToCover();
@@ -1576,6 +1601,8 @@ function startIntro(cfg){
     const fromInternalPage = ref.startsWith(location.origin);
     if(suppressed || (fromInternalPage && !forced)){
         if(screen) screen.remove();
+        const black = document.getElementById('introFade');
+        if(black) black.remove();
         document.body.style.overflow = '';
         return;
     }
