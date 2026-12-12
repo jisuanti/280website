@@ -304,12 +304,9 @@ textarea.big{min-height:200px;}
 #introScreen.revealed #dropCanvas{opacity:1;}
 .intro-wet{
     position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2.2s ease;z-index:1;
-    -webkit-backdrop-filter:blur(5px) saturate(1.05) brightness(1.02);
-    backdrop-filter:blur(5px) saturate(1.05) brightness(1.02);
-    background:
-        radial-gradient(ellipse 62% 46% at 28% 24%, rgba(255,255,255,.10), transparent 70%),
-        radial-gradient(ellipse 52% 42% at 76% 72%, rgba(255,255,255,.07), transparent 72%),
-        linear-gradient(to bottom, rgba(255,255,255,.045), rgba(255,255,255,0) 55%);
+    -webkit-backdrop-filter:blur(7px) saturate(1.08);
+    backdrop-filter:blur(7px) saturate(1.08);
+    background:linear-gradient(to bottom, rgba(214,234,252,.05), rgba(170,198,226,.02) 50%, rgba(140,175,212,.06));
 }
 #introScreen.revealed .intro-wet{opacity:1;}
 .intro-lines{position:absolute;inset:0;pointer-events:none;z-index:3;}
@@ -1465,7 +1462,7 @@ function createDroplets(canvas, imageUrl){
         flow = [];
         const area = Math.max(1, w * h);
         // 静态水珠：大多数是很小的凝结珠
-        const n = Math.round(Math.max(320, Math.min(1500, area / 1400)));
+        const n = Math.round(Math.max(320, Math.min(1600, area / 1200)));
         for(let i = 0; i < n; i++){
             const p = Math.random();
             const r = p < 0.012 ? rand(6, 14)
@@ -1501,58 +1498,52 @@ function createDroplets(canvas, imageUrl){
         const R = Math.max(r, ry);
 
         if(r < 2.2){
-            // 极小的凝结珠：一个暗点加一点反光，不要画成一团白
-            c.fillStyle = 'rgba(12,26,42,0.42)';
+            // 极小凝结珠：暗点 + 一点反光
+            c.fillStyle = 'rgba(26,52,78,0.52)';
             c.beginPath();
             c.ellipse(x, y, r, ry, rot, 0, Math.PI * 2);
             c.fill();
-            c.fillStyle = 'rgba(255,255,255,0.60)';
+            c.fillStyle = 'rgba(235,246,255,0.55)';
             c.beginPath();
-            c.ellipse(x - r * 0.26, y - ry * 0.28, Math.max(0.32, r * 0.40), Math.max(0.28, ry * 0.32), 0, 0, Math.PI * 2);
+            c.ellipse(x - r * 0.22, y - ry * 0.26, Math.max(0.28, r * 0.34), Math.max(0.24, ry * 0.28), 0, 0, Math.PI * 2);
             c.fill();
             return;
         }
 
-        // 1. 折射：透过水珠看出去，比周围被水汽糊住的玻璃更清楚、且被放大
+        // 1. 折射：珠内是放大后的背景画面
         c.save();
         c.beginPath();
         c.ellipse(x, y, r, ry, rot, 0, Math.PI * 2);
         c.clip();
         if(lens.width){
-            const sr = R / 1.35;
+            const sr = R / 1.3;
             try{
+                c.globalAlpha = 0.9;
                 c.drawImage(lens, x - sr, y - sr * st, sr * 2, sr * 2 * st,
                             x - r, y - ry, r * 2, ry * 2);
+                c.globalAlpha = 1;
             }catch(e){}
         }
-        c.restore();
-
-        // 2. 珠体：暗肚皮 + 外圈亮边（真实水珠是中间压暗、边缘一圈反光）
-        const g = c.createRadialGradient(x - r * 0.22, y - ry * 0.26, R * 0.05, x, y, R * 1.01);
-        g.addColorStop(0, 'rgba(14,30,48,0.06)');
-        g.addColorStop(0.55, 'rgba(14,30,48,0.20)');
-        g.addColorStop(0.84, 'rgba(10,24,40,0.38)');
-        g.addColorStop(0.945, 'rgba(8,18,32,0.55)');
-        g.addColorStop(0.978, 'rgba(246,252,255,0.55)');
-        g.addColorStop(1, 'rgba(246,252,255,0)');
+        // 2. 水体压暗 + 外缘亮边（真实水珠是暗的，只有边缘和一点高光发亮）
+        const g = c.createRadialGradient(x - r * 0.25, y - ry * 0.30, R * 0.05, x, y, R * 1.02);
+        g.addColorStop(0, 'rgba(20,44,70,0.30)');
+        g.addColorStop(0.55, 'rgba(16,38,62,0.42)');
+        g.addColorStop(0.85, 'rgba(12,30,52,0.52)');
+        g.addColorStop(0.945, 'rgba(9,24,44,0.62)');
+        g.addColorStop(0.985, 'rgba(232,246,255,0.50)');
+        g.addColorStop(1, 'rgba(232,246,255,0)');
         c.fillStyle = g;
         c.beginPath();
         c.ellipse(x, y, r, ry, rot, 0, Math.PI * 2);
         c.fill();
+        c.restore();
 
-        // 3. 高光：左上一点 + 底部一圈透光的亮弧
+        // 3. 高光
         c.save();
-        c.fillStyle = 'rgba(255,255,255,0.88)';
+        c.fillStyle = 'rgba(255,255,255,0.90)';
         c.beginPath();
-        c.ellipse(x - r * 0.30, y - ry * 0.36, Math.max(0.5, r * 0.22), Math.max(0.4, ry * 0.14), rot - 0.3, 0, Math.PI * 2);
+        c.ellipse(x - r * 0.30, y - ry * 0.34, Math.max(0.45, r * 0.20), Math.max(0.35, ry * 0.13), rot - 0.3, 0, Math.PI * 2);
         c.fill();
-        if(r > 4){
-            c.strokeStyle = 'rgba(240,250,255,0.28)';
-            c.lineWidth = Math.max(0.6, r * 0.09);
-            c.beginPath();
-            c.ellipse(x, y + ry * 0.05, r * 0.70, ry * 0.70, rot, Math.PI * 0.16, Math.PI * 0.84);
-            c.stroke();
-        }
         c.restore();
     }
 
@@ -1562,21 +1553,38 @@ function createDroplets(canvas, imageUrl){
         layer.height = Math.round(h * dpr);
         lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         lctx.clearRect(0, 0, w, h);
-        // 整面玻璃的流水痕：长短不一的竖向亮条
-        const sn = Math.round(w / 14);
+        // 整面玻璃的流水痕：带轻微弯曲的竖向水带
+        const sn = Math.round(w / 16);
+        lctx.lineCap = 'round';
         for(let i = 0; i < sn; i++){
             const sx = rand(-10, w + 10);
-            const top = rand(-0.4, 0.6) * h;
-            const len = rand(h * 0.10, h * 0.95);
-            const sw = rand(0.7, 4);
-            const a = rand(0.04, 0.15);
+            const top = rand(-0.35, 0.55) * h;
+            const len = rand(h * 0.12, h * 0.95);
+            const amp = rand(1, 9);
+            const ph = rand(0, Math.PI * 2);
+            const sw = rand(0.6, 5);
+            const a = rand(0.05, 0.16);
+            const steps = 9;
             const sg = lctx.createLinearGradient(sx, top, sx, top + len);
-            sg.addColorStop(0, 'rgba(238,248,255,0)');
-            sg.addColorStop(0.22, `rgba(238,248,255,${a})`);
-            sg.addColorStop(0.82, `rgba(244,251,255,${a * 1.15})`);
-            sg.addColorStop(1, 'rgba(244,251,255,0)');
-            lctx.fillStyle = sg;
-            lctx.fillRect(sx - sw / 2, top, sw, len);
+            sg.addColorStop(0, 'rgba(240,250,255,0)');
+            sg.addColorStop(0.2, `rgba(240,250,255,${a})`);
+            sg.addColorStop(0.86, `rgba(246,252,255,${a * 1.2})`);
+            sg.addColorStop(1, 'rgba(246,252,255,0)');
+            lctx.strokeStyle = sg;
+            lctx.lineWidth = sw;
+            let px = sx, py = top;
+            lctx.beginPath();
+            lctx.moveTo(px, py);
+            for(let k = 1; k <= steps; k++){
+                const t = k / steps;
+                const t2 = (k - 0.5) / steps;
+                const cx = sx + Math.sin(t2 * 2.4 + ph) * amp;
+                const cy = top + len * t2;
+                const nx = sx + Math.sin(t * 2.4 + ph) * amp;
+                const ny = top + len * t;
+                lctx.quadraticCurveTo(cx, cy, (nx + cx) / 2, (ny + cy) / 2);
+            }
+            lctx.stroke();
         }
         drops.forEach(d => drawDrop(lctx, d));
     }
