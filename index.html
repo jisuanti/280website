@@ -264,7 +264,7 @@ textarea.big{min-height:200px;}
 #introScreen.leaving{opacity:0;pointer-events:none;}
 .intro-bg{
     position:absolute;inset:-6%;
-    background-image:url("assets/intro-cover.jpg");
+    background-color:#0b1017;
     background-size:cover;background-position:center;
     filter:blur(28px) brightness(0.42) saturate(0.85);
     transform:scale(1.06);
@@ -299,6 +299,17 @@ textarea.big{min-height:200px;}
 }
 #rainCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:blur(0.6px);opacity:0;transition:opacity 2.2s ease;}
 #introScreen.rain-on #rainCanvas{opacity:1;}
+#introScreen.rain-off #rainCanvas{opacity:0;}
+#dropCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 2s ease;}
+#introScreen.revealed #dropCanvas{opacity:1;}
+.intro-wet{
+    position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2.2s ease;
+    background:
+        radial-gradient(ellipse 62% 46% at 28% 24%, rgba(255,255,255,.10), transparent 70%),
+        radial-gradient(ellipse 52% 42% at 76% 72%, rgba(255,255,255,.07), transparent 72%),
+        linear-gradient(to bottom, rgba(255,255,255,.045), rgba(255,255,255,0) 55%);
+}
+#introScreen.revealed .intro-wet{opacity:1;}
 .intro-lines{position:absolute;inset:0;pointer-events:none;}
 .intro-line{
     position:absolute;left:50%;top:50%;
@@ -380,6 +391,8 @@ textarea.big{min-height:200px;}
     <div class="intro-shade"></div>
     <div class="intro-fog" id="introFog"></div>
     <canvas id="rainCanvas"></canvas>
+    <canvas id="dropCanvas"></canvas>
+    <div class="intro-wet"></div>
     <div class="intro-lines" id="introLines"></div>
     <div class="intro-enter" id="introEnter">轻触进入</div>
     <button class="intro-sound" id="introSound" aria-label="开屏音乐开关">
@@ -1251,7 +1264,7 @@ const INTRO_CACHE_KEY = 'intro_config_cache';
 const INTRO_DEFAULT = {
     lines: ['所有的词语，都是雨的旋律', '在波纹之中回荡着的，是人的梦', '透过未知的梦境，我们终将理解……'],
     interval: 3,
-    cover: 'assets/intro-cover.jpg',
+    cover: '',
     music: '',
     mode: 'always',
     schedules: []
@@ -1271,9 +1284,15 @@ function normalizeIntroConfig(raw){
     cfg.cover = String(cfg.cover || '').trim() || INTRO_DEFAULT.cover;
     cfg.music = String(cfg.music || '').trim();
     cfg.mode = cfg.mode === 'schedule' ? 'schedule' : 'always';
-    cfg.schedules = (Array.isArray(cfg.schedules) ? cfg.schedules : []).filter(s =>
-        s && introTimeToMin(s.start) !== null && introTimeToMin(s.end) !== null && s.cover
-    );
+    cfg.schedules = (Array.isArray(cfg.schedules) ? cfg.schedules : [])
+        .filter(s => s && introTimeToMin(s.start) !== null && introTimeToMin(s.end) !== null)
+        .map(s => ({
+            start: s.start,
+            end: s.end,
+            cover: String(s.cover || '').trim(),
+            lines: (Array.isArray(s.lines) ? s.lines : String(s.lines || '').split('\n'))
+                .map(t => String(t).trim()).filter(Boolean).slice(0, 20)
+        }));
     return cfg;
 }
 function readIntroConfigCache(){
@@ -1304,6 +1323,22 @@ async function fetchIntroConfig(){
         }
     }catch(e){ /* 读取失败时使用本机缓存或默认配置 */ }
     return readIntroConfigCache() || normalizeIntroConfig(INTRO_DEFAULT);
+}
+function pickIntroScene(cfg){
+    if(cfg.mode === 'schedule' && cfg.schedules.length){
+        const now = new Date();
+        const cur = now.getHours() * 60 + now.getMinutes();
+        for(const s of cfg.schedules){
+            const st = introTimeToMin(s.start);
+            const en = introTimeToMin(s.end);
+            if(st === null || en === null) continue;
+            const hit = st < en ? (cur >= st && cur < en) : (cur >= st || cur < en);
+            if(!hit) continue;
+            const lines = Array.isArray(s.lines) ? s.lines.filter(Boolean) : [];
+            return { cover: s.cover || cfg.cover, lines: lines.length ? lines : cfg.lines };
+        }
+    }
+    return { cover: cfg.cover, lines: cfg.lines };
 }
 function pickIntroCover(cfg){
     if(cfg.mode === 'schedule' && cfg.schedules.length){
@@ -1387,6 +1422,58 @@ function createRain(canvas){
         }
     };
 }
+function createDroplets(canvas){
+    if(!canvas) return { start(){}, destroy(){} };
+    const ctx = canvas.getContext('2d');
+    const rand = (a, b) => a + Math.random() * (b - a);
+    let w = 0, h = 0, drops = [], raf = null, active = false;
+    function build(){
+        drops = [];
+        const n = Math.max(70, Math.min(280, Math.round(w * h / 8200)));
+        for(let i = 0; i < n; i++){
+            const slide = Math.random() < 0.055;
+            drops.push({ x: rand(0, w), y: rand(0, h), r: rand(1.1, 3.8), vy: slide ? rand(0.04, 0.18) : 0, slide });
+        }
+    }
+    function resize(){
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = canvas.clientWidth || window.innerWidth;
+        h = canvas.clientHeight || window.innerHeight;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        build();
+    }
+    function draw(){
+        if(!active) return;
+        ctx.clearRect(0, 0, w, h);
+        for(const d of drops){
+            if(d.slide){
+                d.vy = Math.min(0.9, d.vy + 0.012);
+                d.y += d.vy;
+                if(d.y > h + 12){ d.y = -12; d.x = rand(0, w); d.vy = rand(0.04, 0.18); }
+                ctx.fillStyle = 'rgba(222,238,255,0.10)';
+                ctx.beginPath(); ctx.ellipse(d.x, d.y - d.r * 4.5, d.r * 0.5, d.r * 4.5, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            const g = ctx.createRadialGradient(d.x - d.r * 0.35, d.y - d.r * 0.4, d.r * 0.1, d.x, d.y, d.r);
+            g.addColorStop(0, 'rgba(255,255,255,0.82)');
+            g.addColorStop(0.5, 'rgba(225,240,255,0.30)');
+            g.addColorStop(1, 'rgba(200,222,250,0.06)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.beginPath(); ctx.arc(d.x - d.r * 0.35, d.y - d.r * 0.35, d.r * 0.22, 0, Math.PI * 2); ctx.fill();
+        }
+        raf = requestAnimationFrame(draw);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    return {
+        start(){ if(active) return; active = true; draw(); },
+        destroy(){ active = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); }
+    };
+}
+
 function startIntro(cfg){
     const screen = document.getElementById('introScreen');
     if(!screen) return;
@@ -1394,12 +1481,19 @@ function startIntro(cfg){
     const linesWrap = document.getElementById('introLines');
     const enterEl = document.getElementById('introEnter');
     const soundBtn = document.getElementById('introSound');
-    const cover = pickIntroCover(cfg);
+    const scene = pickIntroScene(cfg);
+    const cover = scene.cover;
+    const sceneLines = scene.lines && scene.lines.length ? scene.lines : cfg.lines;
 
-    bg.style.backgroundImage = `url("${cover.replace(/"/g, '%22')}")`;
-    bg.style.filter = 'blur(34px) brightness(0.32) saturate(0.8)';
-    const preload = new Image();
-    preload.src = cover;
+    if(cover){
+        bg.style.backgroundImage = `url("${cover.replace(/"/g, '%22')}")`;
+        bg.style.filter = 'blur(34px) brightness(0.32) saturate(0.8)';
+        const preload = new Image();
+        preload.src = cover;
+    }else{
+        bg.style.backgroundImage = 'none';
+        bg.style.filter = 'blur(0) brightness(.9)';
+    }
 
     let audio = null;
     const musicUrl = (cfg.music || '').trim();
@@ -1433,12 +1527,12 @@ function startIntro(cfg){
     }
 
     const interval = cfg.interval * 1000;
-    const total = cfg.lines.length * interval;
+    const total = sceneLines.length * interval;
     const rain = createRain(document.getElementById('rainCanvas'));
     rain.setIntensity(0.8);
     requestAnimationFrame(() => screen.classList.add('rain-on'));
 
-    const lineEls = cfg.lines.map(text => {
+    const lineEls = sceneLines.map(text => {
         const el = document.createElement('div');
         el.className = 'intro-line';
         el.textContent = text;
@@ -1468,18 +1562,33 @@ function startIntro(cfg){
 
     let phase = 'lines';
     let canEnter = false;
+    const drops = createDroplets(document.getElementById('dropCanvas'));
 
-    timers.push(setTimeout(() => {
+    // 到达插图：停止下雨，改成玻璃上的水珠
+    function revealCover(instant){
+        if(phase !== 'lines') return;
         phase = 'cover';
-        screen.classList.add('revealed');
-        rain.setIntensity(0.6);
+        timers.forEach(clearTimeout);
+        timers.length = 0;
+        lineEls.forEach(el => { el.classList.remove('show'); el.classList.add('out'); });
+        screen.classList.add('revealed', 'rain-off');
+        rain.setIntensity(0);
+        drops.start();
         bg.style.filter = '';
-    }, total));
-    timers.push(setTimeout(() => {
-        canEnter = true;
-        screen.classList.add('ready');
-        enterEl.classList.add('show');
-    }, total + 1500));
+        if(instant){
+            canEnter = true;
+            screen.classList.add('ready');
+            enterEl.classList.add('show');
+        }else{
+            timers.push(setTimeout(() => {
+                canEnter = true;
+                screen.classList.add('ready');
+                enterEl.classList.add('show');
+            }, 1500));
+        }
+    }
+
+    timers.push(setTimeout(() => revealCover(false), total));
 
     function stopMusic(){
         if(!audio) return;
@@ -1493,19 +1602,7 @@ function startIntro(cfg){
     }
 
     function jumpToCover(){
-        if(phase !== 'lines') return;
-        phase = 'cover';
-        timers.forEach(clearTimeout);
-        timers.length = 0;
-        lineEls.forEach(el => {
-            el.classList.remove('show');
-            el.classList.add('out');
-        });
-        screen.classList.add('revealed', 'ready');
-        rain.setIntensity(0.6);
-        bg.style.filter = '';
-        canEnter = true;
-        enterEl.classList.add('show');
+        revealCover(true);
     }
 
     let entered = false;
@@ -1521,6 +1618,7 @@ function startIntro(cfg){
         document.body.style.overflow = '';
         setTimeout(() => {
             rain.destroy();
+            drops.destroy();
             screen.remove();
         }, 1100);
     }

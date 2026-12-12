@@ -120,6 +120,7 @@ button{
     padding:10px;margin-bottom:10px;
 }
 .schedule-row input{padding:9px;}
+.schedule-row .sched-lines{grid-column:1 / -1;padding:9px;border:1px solid #ddd;border-radius:6px;font-family:inherit;font-size:0.92em;resize:vertical;}
 .schedule-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
 .schedule-tools input[type=file]{width:130px;padding:6px;font-size:0.85em;}
 .schedule-tools button{padding:8px 12px;font-size:0.85em;}
@@ -320,9 +321,9 @@ pre{
         <div class="intro-note" id="introDurationHint"></div>
 
         <h2 style="margin-top:28px;">开屏封面图</h2>
-        <div class="intro-note">这张图同时用于雨景模糊背景和文字结束后的最终封面。</div>
+        <div class="intro-note">这张图同时用于文字阶段的模糊背景和文字结束后的最终插图，请直接填在线图片链接（上传按钮会自动得到链接）。</div>
         <label>封面图片地址</label>
-        <input id="introCoverUrl" placeholder="https://... 或 assets/intro-cover.jpg" oninput="updateIntroCoverPreview()">
+        <input id="introCoverUrl" placeholder="https://...（在线图片链接）" oninput="updateIntroCoverPreview()">
         <div class="btns" style="margin-top:10px;">
             <input type="file" id="introCoverFile" accept="image/*" style="max-width:280px;">
             <button class="btn-default" onclick="uploadIntroCover(this)">上传封面图</button>
@@ -343,11 +344,11 @@ pre{
         <label style="margin-top:22px;">显示模式</label>
         <select id="introCoverMode" onchange="toggleIntroSchedule()">
             <option value="always">完全修改：所有时间都使用这张封面图</option>
-            <option value="schedule">时间修改：指定时间段自动替换封面图</option>
+            <option value="schedule">时间修改：指定时间段自动替换封面图与开屏文字</option>
         </select>
 
         <div id="introScheduleWrap" style="display:none;margin-top:14px;">
-            <div class="intro-note">按 24 小时制设置，未覆盖的时间段使用上方封面图；结束时间早于开始时间表示跨夜（例如 22:00 至 06:00）。</div>
+            <div class="intro-note">按 24 小时制设置，未覆盖的时间段使用上方的封面图与文字；结束时间早于开始时间表示跨夜（例如 22:00 至 06:00）。每个时间段可以单独填文字，留空则沿用上方文字。</div>
             <div id="introScheduleList"></div>
             <div class="btns"><button class="btn-default" onclick="addIntroSchedule()">添加时间段</button></div>
         </div>
@@ -1169,7 +1170,7 @@ const INTRO_CACHE_KEY = 'intro_config_cache';
 const INTRO_DEFAULT = {
     lines: ['所有的词语，都是雨的旋律', '在波纹之中回荡着的，是人的梦', '透过未知的梦境，我们终将理解……'],
     interval: 3,
-    cover: 'assets/intro-cover.jpg',
+    cover: '',
     music: '',
     mode: 'always',
     schedules: []
@@ -1189,9 +1190,15 @@ function normalizeIntroConfig(raw){
     cfg.cover = String(cfg.cover || '').trim() || INTRO_DEFAULT.cover;
     cfg.music = String(cfg.music || '').trim();
     cfg.mode = cfg.mode === 'schedule' ? 'schedule' : 'always';
-    cfg.schedules = (Array.isArray(cfg.schedules) ? cfg.schedules : []).filter(s =>
-        s && introTimeToMin(s.start) !== null && introTimeToMin(s.end) !== null && s.cover
-    );
+    cfg.schedules = (Array.isArray(cfg.schedules) ? cfg.schedules : [])
+        .filter(s => s && introTimeToMin(s.start) !== null && introTimeToMin(s.end) !== null)
+        .map(s => ({
+            start: s.start,
+            end: s.end,
+            cover: String(s.cover || '').trim(),
+            lines: (Array.isArray(s.lines) ? s.lines : String(s.lines || '').split('\n'))
+                .map(t => String(t).trim()).filter(Boolean).slice(0, 20)
+        }));
     return cfg;
 }
 async function fetchIntroConfigAdmin(){
@@ -1249,12 +1256,13 @@ function addIntroSchedule(data){
     row.innerHTML = `
         <input type="time" class="sched-start" value="${escapeHtml(item.start || '06:00')}">
         <input type="time" class="sched-end" value="${escapeHtml(item.end || '12:00')}">
-        <input type="text" class="sched-cover schedule-cover" placeholder="该时间段的封面图地址" value="${escapeHtml(item.cover || '')}">
+        <input type="text" class="sched-cover schedule-cover" placeholder="该时间段的封面图链接" value="${escapeHtml(item.cover || '')}">
         <div class="schedule-tools">
             <input type="file" class="sched-file" accept="image/*">
             <button class="btn-default" onclick="uploadScheduleCover(this)">上传</button>
             <button class="btn-danger" onclick="this.closest('.schedule-row').remove()">删除</button>
         </div>
+        <textarea class="sched-lines" rows="3" placeholder="该时间段的开屏文字（每行一句；留空则沿用上方文字）">${escapeHtml((Array.isArray(item.lines) ? item.lines : String(item.lines || '').split('\n')).filter(Boolean).join('\n'))}</textarea>
     `;
     wrap.appendChild(row);
 }
@@ -1378,6 +1386,8 @@ function collectIntroSettings(){
         const start = row.querySelector('.sched-start').value;
         const end = row.querySelector('.sched-end').value;
         const url = row.querySelector('.sched-cover').value.trim();
+        const linesEl = row.querySelector('.sched-lines');
+        const schedLines = linesEl ? linesEl.value.split('\n').map(t => t.trim()).filter(Boolean).slice(0, 20) : [];
         if(!start && !end && !url) continue;
         if(mode === 'schedule'){
             if(!start || !end) return alert('时间段需要同时填写开始和结束时间'), null;
@@ -1386,7 +1396,7 @@ function collectIntroSettings(){
             if(!url) return alert('每个时间段都需要设置封面图'), null;
         }
         if(start && end && url && start !== end && introTimeToMin(start) !== null && introTimeToMin(end) !== null){
-            schedules.push({ start, end, cover: url });
+            schedules.push({ start, end, cover: url, lines: schedLines });
         }
     }
     if(mode === 'schedule' && schedules.length === 0){
