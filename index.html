@@ -300,15 +300,6 @@ textarea.big{min-height:200px;}
 #rainCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:blur(0.6px);opacity:0;transition:opacity 2.2s ease;}
 #introScreen.rain-on #rainCanvas{opacity:1;}
 #introScreen.rain-off #rainCanvas{opacity:0;}
-#dropCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 2s ease;z-index:2;}
-#introScreen.revealed #dropCanvas{opacity:1;}
-.intro-wet{
-    position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2.2s ease;z-index:1;
-    -webkit-backdrop-filter:blur(7px) saturate(1.08);
-    backdrop-filter:blur(7px) saturate(1.08);
-    background:linear-gradient(to bottom, rgba(214,234,252,.05), rgba(170,198,226,.02) 50%, rgba(140,175,212,.06));
-}
-#introScreen.revealed .intro-wet{opacity:1;}
 .intro-lines{position:absolute;inset:0;pointer-events:none;z-index:3;}
 .intro-line{
     position:absolute;left:50%;top:50%;
@@ -390,8 +381,6 @@ textarea.big{min-height:200px;}
     <div class="intro-shade"></div>
     <div class="intro-fog" id="introFog"></div>
     <canvas id="rainCanvas"></canvas>
-    <canvas id="dropCanvas"></canvas>
-    <div class="intro-wet"></div>
     <div class="intro-lines" id="introLines"></div>
     <div class="intro-enter" id="introEnter">轻触进入</div>
     <button class="intro-sound" id="introSound" aria-label="开屏音乐开关">
@@ -1421,233 +1410,6 @@ function createRain(canvas){
         }
     };
 }
-function createDroplets(canvas, imageUrl){
-    if(!canvas) return { start(){}, destroy(){} };
-    const ctx = canvas.getContext('2d');
-    const rand = (a, b) => a + Math.random() * (b - a);
-    let w = 0, h = 0, dpr = 1, drops = [], flow = [], raf = null, active = false;
-
-    // 静态水珠层（只画一次，滑动的水珠每帧单独画，保证流畅）
-    const layer = document.createElement('canvas');
-    const lctx = layer.getContext('2d');
-    // 折射用的底图：整屏背景预先铺好并轻微模糊，水珠内部直接采样它
-    const lens = document.createElement('canvas');
-    const lensCtx = lens.getContext('2d');
-
-    let bg = null, map = { s: 1, dx: 0, dy: 0 };
-    if(imageUrl){
-        bg = new Image();
-        bg.onload = () => { computeMap(); paintLensBg(); buildDrops(); rebuildStatic(); };
-        bg.src = imageUrl;
-    }
-    function computeMap(){
-        if(!bg || !bg.naturalWidth) return;
-        const s = Math.max(w / bg.naturalWidth, h / bg.naturalHeight);
-        map = { s, dx: (w - bg.naturalWidth * s) / 2, dy: (h - bg.naturalHeight * s) / 2 };
-    }
-    function paintLensBg(){
-        if(!bg || !bg.naturalWidth || !w) return;
-        lens.width = Math.max(1, Math.round(w * dpr));
-        lens.height = Math.max(1, Math.round(h * dpr));
-        lensCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        lensCtx.clearRect(0, 0, w, h);
-        // 保持清晰：水珠是透镜，透过它看外面比隔着雾玻璃更清楚
-        lensCtx.filter = 'contrast(1.06) saturate(1.1)';
-        lensCtx.drawImage(bg, map.dx, map.dy, bg.naturalWidth * map.s, bg.naturalHeight * map.s);
-        lensCtx.filter = 'none';
-    }
-
-    function buildDrops(){
-        drops = [];
-        flow = [];
-        const area = Math.max(1, w * h);
-        // 静态水珠：大多数是很小的凝结珠
-        const n = Math.round(Math.max(320, Math.min(1600, area / 1200)));
-        for(let i = 0; i < n; i++){
-            const p = Math.random();
-            const r = p < 0.012 ? rand(6, 14)
-                    : p < 0.09 ? rand(3, 6.5)
-                    : 0.7 + Math.pow(Math.random(), 2.2) * 2.8;
-            drops.push({
-                x: rand(-8, w + 8),
-                y: rand(-8, h + 8),
-                r,
-                stretch: rand(0.85, 1.35),
-                rot: rand(-0.3, 0.3)
-            });
-        }
-        // 往下淌的水珠
-        const fn = Math.round(Math.max(7, Math.min(20, w / 105)));
-        for(let i = 0; i < fn; i++) flow.push(makeFlow(rand(-h, h)));
-    }
-    function makeFlow(y){
-        return {
-            x: rand(0, w),
-            y,
-            r: rand(3.2, 8.5),
-            vy: rand(0.3, 1.0),
-            trail: rand(140, 460),
-            wob: rand(0, Math.PI * 2),
-            stretch: rand(1.15, 1.6),
-            rot: 0
-        };
-    }
-
-    function drawDrop(c, d){
-        const x = d.x, y = d.y, r = d.r, st = d.stretch || 1, ry = r * st, rot = d.rot || 0;
-        const R = Math.max(r, ry);
-
-        if(r < 2.2){
-            // 极小凝结珠：暗点 + 一点反光
-            c.fillStyle = 'rgba(26,52,78,0.52)';
-            c.beginPath();
-            c.ellipse(x, y, r, ry, rot, 0, Math.PI * 2);
-            c.fill();
-            c.fillStyle = 'rgba(235,246,255,0.55)';
-            c.beginPath();
-            c.ellipse(x - r * 0.22, y - ry * 0.26, Math.max(0.28, r * 0.34), Math.max(0.24, ry * 0.28), 0, 0, Math.PI * 2);
-            c.fill();
-            return;
-        }
-
-        // 1. 折射：珠内是放大后的背景画面
-        c.save();
-        c.beginPath();
-        c.ellipse(x, y, r, ry, rot, 0, Math.PI * 2);
-        c.clip();
-        if(lens.width){
-            const sr = R / 1.3;
-            try{
-                c.globalAlpha = 0.9;
-                c.drawImage(lens, x - sr, y - sr * st, sr * 2, sr * 2 * st,
-                            x - r, y - ry, r * 2, ry * 2);
-                c.globalAlpha = 1;
-            }catch(e){}
-        }
-        // 2. 水体压暗 + 外缘亮边（真实水珠是暗的，只有边缘和一点高光发亮）
-        const g = c.createRadialGradient(x - r * 0.25, y - ry * 0.30, R * 0.05, x, y, R * 1.02);
-        g.addColorStop(0, 'rgba(20,44,70,0.30)');
-        g.addColorStop(0.55, 'rgba(16,38,62,0.42)');
-        g.addColorStop(0.85, 'rgba(12,30,52,0.52)');
-        g.addColorStop(0.945, 'rgba(9,24,44,0.62)');
-        g.addColorStop(0.985, 'rgba(232,246,255,0.50)');
-        g.addColorStop(1, 'rgba(232,246,255,0)');
-        c.fillStyle = g;
-        c.beginPath();
-        c.ellipse(x, y, r, ry, rot, 0, Math.PI * 2);
-        c.fill();
-        c.restore();
-
-        // 3. 高光
-        c.save();
-        c.fillStyle = 'rgba(255,255,255,0.90)';
-        c.beginPath();
-        c.ellipse(x - r * 0.30, y - ry * 0.34, Math.max(0.45, r * 0.20), Math.max(0.35, ry * 0.13), rot - 0.3, 0, Math.PI * 2);
-        c.fill();
-        c.restore();
-    }
-
-    function rebuildStatic(){
-        if(!w || !h) return;
-        layer.width = Math.round(w * dpr);
-        layer.height = Math.round(h * dpr);
-        lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        lctx.clearRect(0, 0, w, h);
-        // 整面玻璃的流水痕：带轻微弯曲的竖向水带
-        const sn = Math.round(w / 16);
-        lctx.lineCap = 'round';
-        for(let i = 0; i < sn; i++){
-            const sx = rand(-10, w + 10);
-            const top = rand(-0.35, 0.55) * h;
-            const len = rand(h * 0.12, h * 0.95);
-            const amp = rand(1, 9);
-            const ph = rand(0, Math.PI * 2);
-            const sw = rand(0.6, 5);
-            const a = rand(0.05, 0.16);
-            const steps = 9;
-            const sg = lctx.createLinearGradient(sx, top, sx, top + len);
-            sg.addColorStop(0, 'rgba(240,250,255,0)');
-            sg.addColorStop(0.2, `rgba(240,250,255,${a})`);
-            sg.addColorStop(0.86, `rgba(246,252,255,${a * 1.2})`);
-            sg.addColorStop(1, 'rgba(246,252,255,0)');
-            lctx.strokeStyle = sg;
-            lctx.lineWidth = sw;
-            let px = sx, py = top;
-            lctx.beginPath();
-            lctx.moveTo(px, py);
-            for(let k = 1; k <= steps; k++){
-                const t = k / steps;
-                const t2 = (k - 0.5) / steps;
-                const cx = sx + Math.sin(t2 * 2.4 + ph) * amp;
-                const cy = top + len * t2;
-                const nx = sx + Math.sin(t * 2.4 + ph) * amp;
-                const ny = top + len * t;
-                lctx.quadraticCurveTo(cx, cy, (nx + cx) / 2, (ny + cy) / 2);
-            }
-            lctx.stroke();
-        }
-        drops.forEach(d => drawDrop(lctx, d));
-    }
-
-    function resize(){
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        w = canvas.clientWidth || window.innerWidth;
-        h = canvas.clientHeight || window.innerHeight;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        computeMap();
-        paintLensBg();
-        buildDrops();
-        rebuildStatic();
-    }
-
-    function drawTrail(c, d){
-        const tw = Math.max(0.7, d.r * 0.42);
-        const g = c.createLinearGradient(d.x, d.y - d.trail, d.x, d.y);
-        g.addColorStop(0, 'rgba(240,250,255,0)');
-        g.addColorStop(0.35, 'rgba(240,250,255,0.05)');
-        g.addColorStop(0.8, 'rgba(240,250,255,0.12)');
-        g.addColorStop(1, 'rgba(250,254,255,0.26)');
-        c.fillStyle = g;
-        c.fillRect(d.x - tw, d.y - d.trail, tw * 2, d.trail);
-        const g2 = c.createLinearGradient(d.x, d.y - d.trail, d.x, d.y);
-        g2.addColorStop(0, 'rgba(255,255,255,0)');
-        g2.addColorStop(0.9, 'rgba(255,255,255,0.10)');
-        g2.addColorStop(1, 'rgba(255,255,255,0.28)');
-        c.fillStyle = g2;
-        c.fillRect(d.x - tw * 0.28, d.y - d.trail, tw * 0.56, d.trail);
-    }
-
-    function draw(){
-        if(!active) return;
-        ctx.clearRect(0, 0, w, h);
-        if(layer.width) ctx.drawImage(layer, 0, 0, w, h);
-
-        // 往下淌的水珠
-        for(const d of flow){
-            d.y += d.vy;
-            d.wob += 0.03;
-            d.x += Math.sin(d.wob) * 0.18;
-            if(d.y - d.trail > h + 40){
-                const f = makeFlow(-rand(40, 260));
-                d.x = f.x; d.y = f.y; d.r = f.r; d.vy = f.vy;
-                d.trail = f.trail; d.wob = f.wob; d.stretch = f.stretch;
-            }
-            drawTrail(ctx, d);
-            drawDrop(ctx, d);
-        }
-        raf = requestAnimationFrame(draw);
-    }
-
-    resize();
-    window.addEventListener('resize', resize);
-    return {
-        start(){ if(active) return; active = true; draw(); },
-        destroy(){ active = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); }
-    };
-}
-
 function startIntro(cfg){
     const screen = document.getElementById('introScreen');
     if(!screen) return;
@@ -1736,9 +1498,8 @@ function startIntro(cfg){
 
     let phase = 'lines';
     let canEnter = false;
-    const drops = createDroplets(document.getElementById('dropCanvas'), cover);
 
-    // 到达插图：停止下雨，改成玻璃上的水珠
+    // 到达插图：停止下雨，露出封面
     function revealCover(instant){
         if(phase !== 'lines') return;
         phase = 'cover';
@@ -1747,7 +1508,6 @@ function startIntro(cfg){
         lineEls.forEach(el => { el.classList.remove('show'); el.classList.add('out'); });
         screen.classList.add('revealed', 'rain-off');
         rain.setIntensity(0);
-        drops.start();
         bg.style.filter = '';
         if(instant){
             canEnter = true;
@@ -1792,7 +1552,6 @@ function startIntro(cfg){
         document.body.style.overflow = '';
         setTimeout(() => {
             rain.destroy();
-            drops.destroy();
             screen.remove();
         }, 1100);
     }
