@@ -261,17 +261,24 @@ textarea.big{min-height:200px;}
     transition:opacity 1s ease;
 }
 #introScreen.ready{cursor:pointer;}
-.intro-bg{
-    position:absolute;inset:-6%;
+.intro-bgfill{
+    position:absolute;inset:-8%;
     background-color:#0b1017;
     background-size:cover;background-position:center;
+    filter:blur(42px) brightness(0.5) saturate(0.9);
+    transition:filter 1.8s ease;
+}
+#introScreen.revealed .intro-bgfill{
+    filter:blur(48px) brightness(0.45) saturate(1.05);
+}
+.intro-bg{
+    position:absolute;inset:0;
+    background-size:contain;background-repeat:no-repeat;background-position:center;
     filter:blur(28px) brightness(0.42) saturate(0.85);
-    transform:scale(1.06);
-    transition:filter 1.8s ease, transform 2.6s ease;
+    transition:filter 1.8s ease;
 }
 #introScreen.revealed .intro-bg{
-    filter:blur(0) brightness(0.86) saturate(1);
-    transform:scale(1.01);
+    filter:blur(0) brightness(1) saturate(1);
 }
 .intro-shade{
     position:absolute;inset:0;pointer-events:none;
@@ -382,6 +389,7 @@ textarea.big{min-height:200px;}
 <body>
 <div class="intro-fade" id="introFade"></div>
 <div id="introScreen">
+    <div class="intro-bgfill" id="introBgFill"></div>
     <div class="intro-bg" id="introBg"></div>
     <div class="intro-shade"></div>
     <div class="intro-fog" id="introFog"></div>
@@ -1431,6 +1439,7 @@ function startIntro(cfg){
     const screen = document.getElementById('introScreen');
     if(!screen) return;
     const bg = document.getElementById('introBg');
+    const bgFill = document.getElementById('introBgFill');
     const linesWrap = document.getElementById('introLines');
     const enterEl = document.getElementById('introEnter');
     const soundBtn = document.getElementById('introSound');
@@ -1439,7 +1448,9 @@ function startIntro(cfg){
     const sceneLines = scene.lines && scene.lines.length ? scene.lines : cfg.lines;
 
     if(cover){
-        bg.style.backgroundImage = `url("${cover.replace(/"/g, '%22')}")`;
+        const coverUrl = `url("${cover.replace(/"/g, '%22')}")`;
+        bg.style.backgroundImage = coverUrl;
+        if(bgFill) bgFill.style.backgroundImage = coverUrl;
         bg.style.filter = 'blur(34px) brightness(0.32) saturate(0.8)';
         const preload = new Image();
         preload.src = cover;
@@ -1526,6 +1537,7 @@ function startIntro(cfg){
         screen.classList.add('revealed');
         rain.stop(instant ? 700 : 3000);
         bg.style.filter = '';
+        if(bgFill) bgFill.style.filter = '';
         if(instant){
             canEnter = true;
             screen.classList.add('ready');
