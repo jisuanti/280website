@@ -300,19 +300,19 @@ textarea.big{min-height:200px;}
 #rainCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:blur(0.6px);opacity:0;transition:opacity 2.2s ease;}
 #introScreen.rain-on #rainCanvas{opacity:1;}
 #introScreen.rain-off #rainCanvas{opacity:0;}
-#dropCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 2s ease;}
+#dropCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 2s ease;z-index:2;}
 #introScreen.revealed #dropCanvas{opacity:1;}
 .intro-wet{
-    position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2.2s ease;
-    -webkit-backdrop-filter:blur(1.6px) saturate(1.08) brightness(1.02);
-    backdrop-filter:blur(1.6px) saturate(1.08) brightness(1.02);
+    position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2.2s ease;z-index:1;
+    -webkit-backdrop-filter:blur(1.2px) saturate(1.06) brightness(1.01);
+    backdrop-filter:blur(1.2px) saturate(1.06) brightness(1.01);
     background:
         radial-gradient(ellipse 62% 46% at 28% 24%, rgba(255,255,255,.10), transparent 70%),
         radial-gradient(ellipse 52% 42% at 76% 72%, rgba(255,255,255,.07), transparent 72%),
         linear-gradient(to bottom, rgba(255,255,255,.045), rgba(255,255,255,0) 55%);
 }
 #introScreen.revealed .intro-wet{opacity:1;}
-.intro-lines{position:absolute;inset:0;pointer-events:none;}
+.intro-lines{position:absolute;inset:0;pointer-events:none;z-index:3;}
 .intro-line{
     position:absolute;left:50%;top:50%;
     transform:translate(-50%,-50%) scale(1.08);
@@ -329,7 +329,7 @@ textarea.big{min-height:200px;}
 .intro-line.show{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0);}
 .intro-line.out{opacity:0;transform:translate(-50%,-50%) scale(0.96);filter:blur(7px);transition:opacity 0.7s ease, transform 0.9s ease, filter 0.7s ease;}
 .intro-enter{
-    position:absolute;left:50%;bottom:max(34px,7vh);transform:translateX(-50%);
+    position:absolute;left:50%;bottom:max(34px,7vh);transform:translateX(-50%);z-index:3;
     color:rgba(255,255,255,0.92);font-size:15px;letter-spacing:0.5em;text-indent:0.5em;
     white-space:nowrap;opacity:0;transition:opacity 1.4s ease;
     text-shadow:0 2px 14px rgba(0,0,0,0.7);
@@ -1424,107 +1424,212 @@ function createRain(canvas){
         }
     };
 }
-function createDroplets(canvas){
+function createDroplets(canvas, imageUrl){
     if(!canvas) return { start(){}, destroy(){} };
     const ctx = canvas.getContext('2d');
     const rand = (a, b) => a + Math.random() * (b - a);
-    let w = 0, h = 0, drops = [], raf = null, active = false;
+    let w = 0, h = 0, dpr = 1, drops = [], raf = null, active = false;
 
-    // 预渲染一颗水珠（带高光、暗边、投影），每帧只做一次 drawImage，性能稳定
-    const sprite = document.createElement('canvas');
-    sprite.width = 96; sprite.height = 96;
-    (function paintBead(){
-        const c = sprite.getContext('2d');
-        const cx = 48, cy = 48, R = 40;
-        c.clearRect(0, 0, 96, 96);
-        // 投影
-        c.save();
-        c.shadowColor = 'rgba(0,0,0,0.42)';
-        c.shadowBlur = 10;
-        c.shadowOffsetY = 5;
-        c.fillStyle = 'rgba(120,150,185,0.35)';
-        c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
-        c.restore();
-        // 珠体：中心透、边缘亮，模拟折射
-        const g = c.createRadialGradient(cx - R * 0.28, cy - R * 0.34, R * 0.06, cx, cy, R);
-        g.addColorStop(0, 'rgba(255,255,255,0.92)');
-        g.addColorStop(0.22, 'rgba(236,246,255,0.42)');
-        g.addColorStop(0.62, 'rgba(206,226,248,0.20)');
-        g.addColorStop(0.88, 'rgba(255,255,255,0.58)');
-        g.addColorStop(1, 'rgba(170,200,235,0.72)');
-        c.fillStyle = g;
-        c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
-        // 外圈亮边
-        c.strokeStyle = 'rgba(255,255,255,0.55)';
-        c.lineWidth = 2.4;
-        c.beginPath(); c.arc(cx, cy, R - 1.2, 0, Math.PI * 2); c.stroke();
-        // 底部反射光
-        c.fillStyle = 'rgba(255,255,255,0.4)';
-        c.beginPath(); c.ellipse(cx + R * 0.12, cy + R * 0.48, R * 0.34, R * 0.18, 0, 0, Math.PI * 2); c.fill();
-        // 顶部主高光
-        c.fillStyle = 'rgba(255,255,255,0.95)';
-        c.beginPath(); c.ellipse(cx - R * 0.34, cy - R * 0.40, R * 0.22, R * 0.14, -0.5, 0, Math.PI * 2); c.fill();
-    })();
+    // 静态水珠层（只画一次，滑动的水珠每帧单独画，保证流畅）
+    const layer = document.createElement('canvas');
+    const lctx = layer.getContext('2d');
+    // 折射用的底图：整屏背景预先铺好并轻微模糊，水珠内部直接采样它
+    const lens = document.createElement('canvas');
+    const lensCtx = lens.getContext('2d');
 
-    function build(){
+    let bg = null, map = { s: 1, dx: 0, dy: 0 };
+    if(imageUrl){
+        bg = new Image();
+        bg.onload = () => { computeMap(); paintLensBg(); buildDrops(); rebuildStatic(); };
+        bg.src = imageUrl;
+    }
+    function computeMap(){
+        if(!bg || !bg.naturalWidth) return;
+        const s = Math.max(w / bg.naturalWidth, h / bg.naturalHeight);
+        map = { s, dx: (w - bg.naturalWidth * s) / 2, dy: (h - bg.naturalHeight * s) / 2 };
+    }
+    function paintLensBg(){
+        if(!bg || !bg.naturalWidth || !w) return;
+        lens.width = Math.max(1, Math.round(w * dpr));
+        lens.height = Math.max(1, Math.round(h * dpr));
+        lensCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lensCtx.clearRect(0, 0, w, h);
+        lensCtx.filter = 'blur(0.6px) saturate(1.06)';
+        lensCtx.drawImage(bg, map.dx, map.dy, bg.naturalWidth * map.s, bg.naturalHeight * map.s);
+        lensCtx.filter = 'none';
+    }
+
+    function buildDrops(){
         drops = [];
-        const n = Math.max(150, Math.min(460, Math.round(w * h / 3100)));
+        const area = Math.max(1, w * h);
+        const n = Math.round(Math.max(300, Math.min(1500, area / 1600)));
         for(let i = 0; i < n; i++){
             const big = Math.random() < 0.07;
-            const slide = Math.random() < 0.06;
+            const slide = Math.random() < 0.035;
+            const r = big ? rand(4.5, 10.5) : 0.8 + Math.pow(Math.random(), 2.6) * 4.2;
             drops.push({
-                x: rand(-10, w + 10),
-                y: rand(-10, h + 10),
-                r: big ? rand(5.5, 11) : rand(1.4, 5),
+                x: rand(-6, w + 6),
+                y: rand(-6, h + 6),
+                r,
+                stretch: rand(0.78, 1.16),
+                rot: rand(-0.35, 0.35),
                 slide,
-                vy: slide ? rand(0.05, 0.3) : 0,
-                wob: rand(0, Math.PI * 2),
-                trail: slide ? rand(30, 130) : 0
+                vy: slide ? rand(0.05, 0.22) : 0,
+                trail: slide ? rand(60, 200) : 0,
+                wob: rand(0, Math.PI * 2)
             });
         }
     }
+
+    function drawDrop(c, d){
+        const x = d.x, y = d.y, r = d.r, ry = r * d.stretch;
+        const R = Math.max(r, ry);
+        const tiny = r < 2.6;
+
+        // 1. 贴玻璃的暗影（紧贴下缘的一圈，不要大光晕，否则像气泡）
+        const sh = c.createRadialGradient(x + r * 0.08, y + ry * 0.22, R * 0.35, x + r * 0.08, y + ry * 0.22, R * 1.12);
+        sh.addColorStop(0, 'rgba(8,16,28,0.26)');
+        sh.addColorStop(0.7, 'rgba(8,16,28,0.10)');
+        sh.addColorStop(1, 'rgba(8,16,28,0)');
+        c.fillStyle = sh;
+        c.beginPath();
+        c.ellipse(x + r * 0.08, y + ry * 0.22, R * 1.12, R * 1.18, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // 2. 折射：珠内是放大后的真实画面（真实水珠的核心特征）
+        c.save();
+        c.beginPath();
+        c.ellipse(x, y, r, ry, d.rot, 0, Math.PI * 2);
+        c.clip();
+        if(lens.width){
+            const sr = R / 1.9;
+            try{
+                c.drawImage(lens, x - sr, y - sr * d.stretch, sr * 2, sr * 2 * d.stretch,
+                            x - r, y - ry, r * 2, ry * 2);
+            }catch(e){}
+        }
+        // 3. 球面感：中心几乎透明、外缘压暗、最外一圈亮边（水面反光）
+        const g = c.createRadialGradient(x - r * 0.3, y - ry * 0.34, R * 0.04, x, y, R);
+        g.addColorStop(0, 'rgba(255,255,255,0.10)');
+        g.addColorStop(0.5, 'rgba(255,255,255,0.02)');
+        g.addColorStop(0.80, `rgba(6,14,26,${tiny ? 0.05 : 0.08})`);
+        g.addColorStop(0.90, `rgba(6,14,26,${tiny ? 0.16 : 0.28})`);
+        g.addColorStop(0.958, `rgba(255,255,255,${tiny ? 0.26 : 0.42})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.ellipse(x, y, r, ry, d.rot, 0, Math.PI * 2);
+        c.fill();
+        // 方向光：左上受光、右下背光，珠子才立起来
+        const lg = c.createLinearGradient(x - r * 0.8, y - ry * 0.8, x + r * 0.8, y + ry * 0.8);
+        lg.addColorStop(0, 'rgba(255,255,255,0.12)');
+        lg.addColorStop(0.5, 'rgba(255,255,255,0)');
+        lg.addColorStop(1, 'rgba(4,10,18,0.18)');
+        c.fillStyle = lg;
+        c.beginPath();
+        c.ellipse(x, y, r, ry, d.rot, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+
+        // 4. 高光：左上一枚清晰小亮点 + 右下一枚弱反光
+        c.save();
+        c.fillStyle = `rgba(255,255,255,${tiny ? 0.72 : 0.95})`;
+        c.beginPath();
+        c.ellipse(x - r * 0.32, y - ry * 0.40, Math.max(0.45, r * (tiny ? 0.28 : 0.20)),
+                  Math.max(0.36, ry * (tiny ? 0.20 : 0.12)), -0.35, 0, Math.PI * 2);
+        c.fill();
+        if(r > 2.2){
+            c.globalAlpha = 0.40;
+            c.beginPath();
+            c.ellipse(x + r * 0.30, y + ry * 0.34, r * 0.10, ry * 0.07, 0.3, 0, Math.PI * 2);
+            c.fill();
+        }
+        c.restore();
+
+        // 5. 小水珠补一圈极细暗环，暗背景上才不会被看成白点
+        if(tiny){
+            c.save();
+            c.strokeStyle = 'rgba(8,16,28,0.22)';
+            c.lineWidth = 0.7;
+            c.beginPath();
+            c.ellipse(x, y + 0.3, r * 1.02, ry * 1.02, d.rot, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+        }
+    }
+
+    function rebuildStatic(){
+        if(!w || !h) return;
+        layer.width = Math.round(w * dpr);
+        layer.height = Math.round(h * dpr);
+        lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lctx.clearRect(0, 0, w, h);
+        // 旧水痕：几条极淡的竖向干痕，让整面玻璃像“湿过”
+        const streakN = Math.round(w / 90);
+        for(let i = 0; i < streakN; i++){
+            const sx = rand(0, w), sy = rand(-40, h), len = rand(60, 220), sw = rand(1, 3.5);
+            const sg = lctx.createLinearGradient(sx, sy, sx, sy + len);
+            sg.addColorStop(0, 'rgba(226,240,255,0)');
+            sg.addColorStop(0.55, 'rgba(226,240,255,0.10)');
+            sg.addColorStop(1, 'rgba(226,240,255,0)');
+            lctx.fillStyle = sg;
+            lctx.beginPath();
+            lctx.ellipse(sx, sy + len / 2, sw, len / 2, 0, 0, Math.PI * 2);
+            lctx.fill();
+        }
+        drops.forEach(d => { if(!d.slide) drawDrop(lctx, d); });
+    }
+
     function resize(){
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
         w = canvas.clientWidth || window.innerWidth;
         h = canvas.clientHeight || window.innerHeight;
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        build();
+        computeMap();
+        paintLensBg();
+        buildDrops();
+        rebuildStatic();
     }
+
     function draw(){
         if(!active) return;
         ctx.clearRect(0, 0, w, h);
+        if(layer.width) ctx.drawImage(layer, 0, 0, w, h);
 
-        // 滑落水珠留下的水痕（先画，压在水珠下面）
+        // 滑动水珠 + 水痕
         for(const d of drops){
             if(!d.slide) continue;
+            d.vy = Math.min(1.2, d.vy + 0.012);
+            d.y += d.vy;
+            d.wob += 0.05;
+            d.x += Math.sin(d.wob) * 0.12;
+            if(d.y - d.r > h + 20){
+                d.y = -30;
+                d.x = rand(0, w);
+                d.vy = rand(0.04, 0.24);
+                d.trail = rand(40, 160);
+            }
+            const tw = Math.max(0.6, d.r * 0.28);
             const g = ctx.createLinearGradient(d.x, d.y - d.trail, d.x, d.y);
-            g.addColorStop(0, 'rgba(215,235,255,0)');
-            g.addColorStop(0.65, 'rgba(215,235,255,0.10)');
-            g.addColorStop(1, 'rgba(235,246,255,0.26)');
+            g.addColorStop(0, 'rgba(228,242,255,0)');
+            g.addColorStop(0.72, 'rgba(228,242,255,0.05)');
+            g.addColorStop(1, 'rgba(238,248,255,0.15)');
             ctx.fillStyle = g;
             ctx.beginPath();
-            ctx.ellipse(d.x, d.y - d.trail / 2, d.r * 0.55, d.trail / 2, 0, 0, Math.PI * 2);
+            ctx.moveTo(d.x - tw, d.y - d.trail);
+            ctx.lineTo(d.x + tw, d.y - d.trail);
+            ctx.quadraticCurveTo(d.x + d.r * 0.95, d.y - d.trail * 0.4, d.x + d.r * 0.85, d.y);
+            ctx.lineTo(d.x - d.r * 0.85, d.y);
+            ctx.quadraticCurveTo(d.x - d.r * 0.95, d.y - d.trail * 0.4, d.x - tw, d.y - d.trail);
+            ctx.closePath();
             ctx.fill();
-        }
-
-        for(const d of drops){
-            if(d.slide){
-                d.vy = Math.min(1.4, d.vy + 0.014);
-                d.y += d.vy;
-                d.wob += 0.05;
-                d.x += Math.sin(d.wob) * 0.16;
-                if(d.y - d.r > h + 20){
-                    d.y = -30; d.x = rand(-10, w + 10);
-                    d.vy = rand(0.05, 0.3);
-                    d.trail = rand(30, 130);
-                }
-            }
-            ctx.drawImage(sprite, d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
+            drawDrop(ctx, d);
         }
         raf = requestAnimationFrame(draw);
     }
+
     resize();
     window.addEventListener('resize', resize);
     return {
@@ -1621,7 +1726,7 @@ function startIntro(cfg){
 
     let phase = 'lines';
     let canEnter = false;
-    const drops = createDroplets(document.getElementById('dropCanvas'));
+    const drops = createDroplets(document.getElementById('dropCanvas'), cover);
 
     // 到达插图：停止下雨，改成玻璃上的水珠
     function revealCover(instant){
