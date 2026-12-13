@@ -364,6 +364,46 @@ textarea.big{min-height:200px;}
 .intro-sound.muted .icon-on{display:none;}
 .intro-sound.muted .icon-off{display:block;}
 .intro-sound:hover{background:rgba(255,255,255,0.18);}
+.intro-info-btn{
+    position:absolute;right:max(16px,3vw);bottom:calc(max(28px,6vh) + env(safe-area-inset-bottom,0px));z-index:4;
+    padding:9px 18px;border-radius:999px;cursor:pointer;
+    font-size:13px;letter-spacing:0.18em;text-indent:0.18em;color:rgba(255,255,255,0.92);
+    background:rgba(18,24,32,0.32);
+    border:1px solid rgba(255,255,255,0.3);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 4px 18px rgba(0,0,0,0.28);
+    opacity:0;transform:translateY(8px);transition:opacity 1.4s ease, transform 1.4s ease, background .2s;
+}
+#introScreen.ready .intro-info-btn{opacity:1;transform:translateY(0);}
+.intro-info-btn:hover{background:rgba(255,255,255,0.18);}
+.intro-info-modal{
+    position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;
+    background:rgba(8,12,18,0.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    padding:20px;
+}
+.intro-info-modal.show{display:flex;animation:infoFade .35s ease;}
+@keyframes infoFade{from{opacity:0;}to{opacity:1;}}
+.intro-info-card{
+    width:100%;max-width:460px;border-radius:22px;
+    background:rgba(20,26,36,0.55);
+    border:1px solid rgba(255,255,255,0.28);
+    backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+    box-shadow:0 12px 40px rgba(0,0,0,0.45);
+    padding:26px 24px;color:rgba(244,248,253,0.95);
+    animation:infoPop .4s cubic-bezier(.22,.61,.36,1);
+}
+@keyframes infoPop{from{opacity:0;transform:translateY(14px) scale(.96);}to{opacity:1;transform:none;}}
+.intro-info-card h3{font-size:1.25em;margin-bottom:16px;letter-spacing:0.1em;text-indent:0.1em;color:#fff;}
+.intro-info-item{margin-bottom:16px;}
+.intro-info-item:last-child{margin-bottom:0;}
+.intro-info-q{font-size:1em;font-weight:600;color:rgba(255,255,255,0.98);margin-bottom:6px;}
+.intro-info-a{font-size:0.95em;line-height:1.8;color:rgba(230,238,248,0.82);}
+.intro-info-close{
+    display:block;margin:20px auto 0;padding:8px 26px;border-radius:999px;cursor:pointer;
+    font-size:13px;letter-spacing:0.18em;color:rgba(255,255,255,0.9);
+    background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.3);transition:.2s;
+}
+.intro-info-close:hover{background:rgba(255,255,255,0.24);}
 @keyframes introPulse{
     0%,100%{opacity:0.35;transform:scaleY(0.7);}
     50%{opacity:1;transform:scaleY(1);}
@@ -417,6 +457,21 @@ textarea.big{min-height:200px;}
             <path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M16 9l5 6"/><path d="M21 9l-5 6"/>
         </svg>
     </button>
+    <button class="intro-info-btn" id="introInfoBtn">详细信息</button>
+    <div class="intro-info-modal" id="introInfoModal">
+        <div class="intro-info-card">
+            <h3>详细信息</h3>
+            <div class="intro-info-item">
+                <div class="intro-info-q">这是什么网站？</div>
+                <div class="intro-info-a">是我创立的一个有关280的网站哦，你可以在里面看历史书、写写小说啥的，爱干啥干啥</div>
+            </div>
+            <div class="intro-info-item">
+                <div class="intro-info-q">是谁在维护这个网站？</div>
+                <div class="intro-info-a">除了我还有谁呢？</div>
+            </div>
+            <button class="intro-info-close" id="introInfoClose">关闭</button>
+        </div>
+    </div>
 </div>
 <main class="module-content" id="moduleContent"></main>
 <script src="site-nav.js"></script>
@@ -1721,8 +1776,22 @@ function startIntro(cfg){
         if(phase === 'lines') jumpToCover();
         else enterIntro();
     }
+    // 详细信息弹窗
+    const infoBtn = document.getElementById('introInfoBtn');
+    const infoModal = document.getElementById('introInfoModal');
+    const infoClose = document.getElementById('introInfoClose');
+    const openInfo = () => infoModal && infoModal.classList.add('show');
+    const closeInfo = () => infoModal && infoModal.classList.remove('show');
+    if(infoBtn) infoBtn.addEventListener('click', e => { e.stopPropagation(); openInfo(); });
+    if(infoClose) infoClose.addEventListener('click', e => { e.stopPropagation(); closeInfo(); });
+    if(infoModal){
+        infoModal.addEventListener('click', e => { if(e.target === infoModal){ e.stopPropagation(); closeInfo(); } });
+        const card = infoModal.querySelector('.intro-info-card');
+        if(card) card.addEventListener('click', e => e.stopPropagation());
+    }
     screen.addEventListener('click', handleTap);
     window.addEventListener('keydown', e => {
+        if(e.key === 'Escape' && infoModal && infoModal.classList.contains('show')){ closeInfo(); return; }
         if(e.key === 'Escape' || e.key === 'Enter' || e.key === ' '){
             if(phase === 'lines') jumpToCover();
             else enterIntro();
