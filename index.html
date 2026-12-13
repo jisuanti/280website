@@ -291,52 +291,10 @@ textarea.big{min-height:200px;}
 #introScreen.revealed .intro-fog{opacity:0.24;}
 /* 文字阶段的明暗：由浅到全黑再到浅 */
 .intro-dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;}
-/* 雨雾：厚实的白色水汽，随雨向下落（多层视差，模拟暴雨将至的浓雾） */
-.intro-mist{
-    position:absolute;inset:-30%;pointer-events:none;opacity:0;
-    background:
-        radial-gradient(ellipse 88% 46% at 28% 18%, rgba(255,255,255,0.62), transparent 70%),
-        radial-gradient(ellipse 76% 42% at 74% 44%, rgba(250,252,255,0.56), transparent 72%),
-        radial-gradient(ellipse 92% 48% at 46% 80%, rgba(255,255,255,0.54), transparent 74%),
-        radial-gradient(ellipse 112% 66% at 50% 50%, rgba(238,244,252,0.30), transparent 78%);
-    filter:blur(36px);
-    animation:mistFallA 9s linear infinite;
-    transition:opacity 2s ease;
-}
-.intro-mist::before,
-.intro-mist::after{
-    content:"";position:absolute;inset:-35%;pointer-events:none;
-}
-.intro-mist::before{
-    background:
-        radial-gradient(ellipse 72% 38% at 62% 14%, rgba(255,255,255,0.58), transparent 70%),
-        radial-gradient(ellipse 66% 36% at 24% 52%, rgba(246,250,255,0.52), transparent 72%),
-        radial-gradient(ellipse 80% 42% at 80% 84%, rgba(255,255,255,0.50), transparent 74%);
-    filter:blur(30px);
-    animation:mistFallB 13s linear infinite;
-}
-.intro-mist::after{
-    inset:-45%;
-    background:
-        radial-gradient(ellipse 95% 55% at 38% 30%, rgba(255,255,255,0.46), transparent 72%),
-        radial-gradient(ellipse 88% 50% at 68% 70%, rgba(250,252,255,0.40), transparent 76%);
-    filter:blur(52px);
-    animation:mistFallC 7s linear infinite;
-}
-#introScreen.rain-on .intro-mist{opacity:1;}
-#introScreen.revealed .intro-mist{opacity:0;}
-@keyframes mistFallA{
-    from{transform:translate3d(-2%,-11%,0);}
-    to{transform:translate3d(2%,11%,0);}
-}
-@keyframes mistFallB{
-    from{transform:translate3d(1.5%,-14%,0);}
-    to{transform:translate3d(-1.5%,14%,0);}
-}
-@keyframes mistFallC{
-    from{transform:translate3d(-3%,-12%,0);}
-    to{transform:translate3d(3%,12%,0);}
-}
+/* 雨雾：真正的粒子雾，一团团往下落 */
+#mistCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 2.2s ease;}
+#introScreen.rain-on #mistCanvas{opacity:1;}
+#introScreen.revealed #mistCanvas{opacity:0;}
 @keyframes fogDrift{
     from{transform:translate3d(-3%,1.5%,0) scale(1.02);}
     to{transform:translate3d(3%,-1.5%,0) scale(1.1);}
@@ -469,9 +427,9 @@ textarea.big{min-height:200px;}
 <div id="introScreen">
     <div class="intro-bg" id="introBg"></div>
     <div class="intro-dim" id="introDim"></div>
-    <div class="intro-mist"></div>
     <div class="intro-shade"></div>
     <div class="intro-fog" id="introFog"></div>
+    <canvas id="mistCanvas"></canvas>
     <canvas id="rainCanvas"></canvas>
     <div class="intro-lines" id="introLines"></div>
     <div class="intro-enter" id="introEnter">轻触进入</div>
@@ -1530,6 +1488,70 @@ function createRain(canvas){
         }
     };
 }
+/* 雨雾：一团团白色雾块向下落，带缓慢左右飘 */
+function createMist(canvas){
+    const ctx = canvas.getContext('2d');
+    let w = 0, h = 0, blobs = [], raf = null;
+    // 预渲染一张柔边白色雾团，避免每帧做高斯模糊
+    const sprite = (() => {
+        const s = 128, c = document.createElement('canvas');
+        c.width = c.height = s;
+        const g = c.getContext('2d');
+        const rg = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+        rg.addColorStop(0, 'rgba(255,255,255,1)');
+        rg.addColorStop(0.4, 'rgba(255,255,255,0.62)');
+        rg.addColorStop(0.7, 'rgba(255,255,255,0.22)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = rg;
+        g.fillRect(0, 0, s, s);
+        return c;
+    })();
+    function makeBlob(initial){
+        const depth = Math.random();           // 0 远处小雾，1 近处大雾
+        return {
+            x: Math.random() * w,
+            y: initial ? Math.random() * h : -Math.random() * h * 0.8,
+            r: 70 + depth * 210,
+            vy: 0.4 + depth * 1.5,
+            sway: 0.1 + Math.random() * 0.35,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.05 + depth * 0.11
+        };
+    }
+    function resize(){
+        w = canvas.clientWidth || window.innerWidth;
+        h = canvas.clientHeight || window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const target = Math.max(26, Math.min(60, Math.round(w * h / 38000)));
+        blobs = [];
+        for(let i = 0; i < target; i++) blobs.push(makeBlob(true));
+    }
+    function loop(){
+        ctx.clearRect(0, 0, w, h);
+        for(const b of blobs){
+            b.y += b.vy;
+            b.phase += 0.005;
+            b.x += Math.sin(b.phase) * b.sway;
+            if(b.y - b.r > h) Object.assign(b, makeBlob(false));
+            ctx.globalAlpha = b.alpha;
+            ctx.drawImage(sprite, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+        }
+        ctx.globalAlpha = 1;
+        raf = requestAnimationFrame(loop);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    loop();
+    return {
+        destroy(){
+            cancelAnimationFrame(raf);
+            window.removeEventListener('resize', resize);
+        }
+    };
+}
 function startIntro(cfg){
     const screen = document.getElementById('introScreen');
     if(!screen) return;
@@ -1588,6 +1610,7 @@ function startIntro(cfg){
     const total = sceneLines.length * interval;
     const rain = createRain(document.getElementById('rainCanvas'));
     rain.setIntensity(0.8);
+    const mist = createMist(document.getElementById('mistCanvas'));
     requestAnimationFrame(() => screen.classList.add('rain-on'));
 
     const lineEls = sceneLines.map(text => {
@@ -1689,6 +1712,7 @@ function startIntro(cfg){
         if(black) black.classList.add('on');
         setTimeout(() => {
             rain.destroy();
+            mist.destroy();
             if(screen) screen.remove();
         }, 580);
         setTimeout(() => {
