@@ -1550,15 +1550,35 @@ function startIntro(cfg){
                     width: w,
                     height: h,
                     crop: glassCrop(img, w, h),
-                    blur: 10,
+                    blur: 16,
                     enableSizeChange: false,
                     fps: 30
                 });
                 screen.style.height = ''; // 库会写父级高度，还原
                 engine.gravity = engine.GRAVITY_NON_LINEAR;
-                engine.trail = engine.TRAIL_DROPS;
-                engine.rain([ [0, 2, 500] ]);
-                engine.rain([ [3, 3, 0.88], [5, 5, 0.9], [6, 2, 1] ], 100);
+                // 拖尾：把水珠身后的玻璃擦亮，留下明显的水痕
+                engine.trail = function(drop){
+                    const tw = Math.max(2, Math.round(drop.r * 0.75));
+                    const th = Math.max(3, Math.round(drop.r * 0.8));
+                    const tx = Math.round(drop.x - tw / 2);
+                    const ty = Math.round(drop.y - drop.r - 3);
+                    if(ty < 0 || tx < 0 || tx + tw > this.canvas.width || ty + th > this.canvas.height) return;
+                    const c = this.context;
+                    c.save();
+                    c.globalAlpha = 0.9;
+                    c.drawImage(this.clearbackground, tx, ty, tw, th, tx, ty, tw, th);
+                    c.restore();
+                };
+                // 所有水珠都从屏幕顶部流进来，不在半屏凭空出现
+                const putDrop = engine.putDrop.bind(engine);
+                engine.putDrop = function(drop){
+                    drop.y = -drop.r - Math.floor(Math.random() * 40);
+                    drop.yspeed = 1.2 + Math.random() * 1.6;
+                    drop.xspeed = 0;
+                    drop.seed = Math.floor(40 + Math.random() * 90);
+                    putDrop(drop);
+                };
+                engine.rain([ [4, 2, 0.35], [6, 3, 0.18], [8, 3, 0.08] ], 140);
                 glassEngine = engine;
                 box.classList.add('on');
             }catch(e){ console.warn('[rainGlass] 初始化失败', e); }
