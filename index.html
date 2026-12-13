@@ -313,9 +313,6 @@ textarea.big{min-height:200px;}
 }
 #rainCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:blur(0.6px);opacity:0;transition:opacity 2.2s ease;}
 #introScreen.rain-on #rainCanvas{opacity:1;}
-#rainGlass{position:absolute;inset:0;z-index:2;opacity:0;transition:opacity 1.8s ease;pointer-events:none;}
-#rainGlass.on{opacity:1;}
-#rainGlass canvas{display:block;width:100%;height:100%;}
 .intro-fade{
     position:fixed;inset:0;z-index:10000;background:#000;
     opacity:0;pointer-events:none;
@@ -442,7 +439,6 @@ textarea.big{min-height:200px;}
 <div id="introScreen">
     <div class="intro-bg" id="introBg"></div>
     <div class="intro-dim" id="introDim"></div>
-    <div id="rainGlass"></div>
     <div class="intro-mist"></div>
     <div class="intro-shade"></div>
     <div class="intro-fog" id="introFog"></div>
@@ -475,7 +471,6 @@ textarea.big{min-height:200px;}
 </div>
 <main class="module-content" id="moduleContent"></main>
 <script src="site-nav.js"></script>
-<script src="rainyday.min.js"></script>
 <div class="img-overlay" id="imgOverlay" onclick="closeOverlay()">
     <img id="overlayImg" src="" />
 </div>
@@ -1594,7 +1589,6 @@ function startIntro(cfg){
 
     let phase = 'lines';
     let canEnter = false;
-    let glassEngine = null;
 
     // 背景明暗随文字推进：浅 → 全黑 → 浅，背景本身始终模糊
     const dim = document.getElementById('introDim');
@@ -1606,103 +1600,7 @@ function startIntro(cfg){
         requestAnimationFrame(dimLoop);
     })();
 
-    // rainyday.js：把封面裁成与屏幕同比例，铺满不变形
-    function glassCrop(img, w, h){
-        const iw = img.naturalWidth, ih = img.naturalHeight;
-        if(!iw || !ih || !w || !h) return [0, 0, iw, ih];
-        const boxRatio = w / h, imgRatio = iw / ih;
-        if(imgRatio > boxRatio){
-            const cw = ih * boxRatio;
-            return [(iw - cw) / 2, 0, cw, ih];
-        }
-        const ch = iw / boxRatio;
-        return [0, (ih - ch) / 2, iw, ch];
-    }
-
-    // 水珠层内部渲染分辨率降采样：画面本就模糊，低分辨率肉眼无差，但省大量内存
-    function glassSize(w, h){
-        const maxDim = 1080;
-        const s = Math.min(1, maxDim / Math.max(w, h));
-        return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
-    }
-
-    // 停雨后：封面上凝出真实水珠（rainyday.js）
-    function startGlass(){
-        const box = document.getElementById('rainGlass');
-        if(!box || !cover || typeof RainyDay === 'undefined') return;
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-            if(phase === 'done' || !document.getElementById('rainGlass')) return;
-            try{
-                const w = box.clientWidth || window.innerWidth;
-                const h = box.clientHeight || window.innerHeight;
-                const sz = glassSize(w, h);
-                const engine = new RainyDay({
-                    image: img,
-                    parentElement: box,
-                    width: sz.w,
-                    height: sz.h,
-                    crop: glassCrop(img, w, h),
-                    blur: 40,
-                    enableSizeChange: false,
-                    fps: 24
-                });
-                screen.style.height = ''; // 库会写父级高度，还原
-                engine.gravity = engine.GRAVITY_NON_LINEAR;
-                // 拖尾：把水珠身后的玻璃擦亮，留下明显的水痕
-                engine.trail = function(drop){
-                    const tw = Math.max(2, Math.round(drop.r * 0.62));
-                    const th = Math.max(3, Math.round(drop.r * 0.8));
-                    const tx = Math.round(drop.x - tw / 2);
-                    const ty = Math.round(drop.y - drop.r - 3);
-                    if(ty < 0 || tx < 0 || tx + tw > this.canvas.width || ty + th > this.canvas.height) return;
-                    const c = this.context;
-                    c.save();
-                    c.globalAlpha = 0.9;
-                    c.drawImage(this.clearbackground, tx, ty, tw, th, tx, ty, tw, th);
-                    c.restore();
-                };
-                // 所有水珠都从屏幕顶部流进来，不在半屏凭空出现
-                const putDrop = engine.putDrop.bind(engine);
-                engine.putDrop = function(drop){
-                    drop.y = -drop.r - Math.floor(Math.random() * 40);
-                    drop.yspeed = 1.2 + Math.random() * 1.6;
-                    drop.xspeed = 0;
-                    drop.seed = Math.floor(40 + Math.random() * 90);
-                    putDrop(drop);
-                };
-                engine.rain([ [4, 2, 0.16], [6, 3, 0.08], [8, 3, 0.04] ], 190);
-                glassEngine = engine;
-                box.classList.add('on');
-            }catch(e){ console.warn('[rainGlass] 初始化失败', e); }
-        };
-        img.onerror = () => { console.warn('[rainGlass] 封面图加载失败（可能是跨域限制）', cover); };
-        img.src = cover;
-    }
-
-    let glassResizeT = null;
-    window.addEventListener('resize', () => {
-        if(!glassEngine) return;
-        clearTimeout(glassResizeT);
-        glassResizeT = setTimeout(() => {
-            const box = document.getElementById('rainGlass');
-            const eng = glassEngine;
-            if(!box || !eng) return;
-            const w = box.clientWidth, h = box.clientHeight;
-            const sz = glassSize(w, h);
-            eng.canvas.width = sz.w;
-            eng.canvas.height = sz.h;
-            eng.glass.width = sz.w;
-            eng.glass.height = sz.h;
-            eng.context.filter = 'blur(1.5px)';
-            eng.options.crop = glassCrop(eng.img, w, h);
-            eng.prepareBackground();
-            eng.prepareReflections();
-        }, 250);
-    });
-
-    // 到达插图：停止下雨，露出封面并挂上水珠
+    // 到达插图：停止下雨，露出封面
     function revealCover(instant){
         if(phase !== 'lines') return;
         phase = 'cover';
@@ -1716,7 +1614,6 @@ function startIntro(cfg){
             dim.style.opacity = '0';
         }
         bg.style.filter = '';
-        startGlass();
         if(instant){
             canEnter = true;
             screen.classList.add('ready');
@@ -1762,7 +1659,6 @@ function startIntro(cfg){
         if(black) black.classList.add('on');
         setTimeout(() => {
             rain.destroy();
-            if(glassEngine){ try{ glassEngine.destroy(); }catch(e){} glassEngine = null; }
             if(screen) screen.remove();
         }, 580);
         setTimeout(() => {
