@@ -659,15 +659,30 @@ async function showOnlineUsers(){
 const modules = {};
 function registerModule(mod){ modules[mod.id] = mod; }
 let currentModuleId = null;
-async function openModule(id){
+async function openModule(id, navOpts){
     const mod = modules[id];
     if(!mod) return;
+    const prev = currentModuleId;
     currentModuleId = id;
     if(window.SiteNav) SiteNav.setActive(id);
+    // 同步地址栏，浏览器后退可在板块间返回，而不是重载页面
+    if(!navOpts || navOpts.history !== false){
+        const url = new URL(location.href);
+        url.searchParams.set('module', id);
+        if((navOpts && navOpts.replace) || prev === null){
+            history.replaceState({ module: id }, '', url);
+        }else if(prev !== id){
+            history.pushState({ module: id }, '', url);
+        }
+    }
     const contentBox = document.getElementById('moduleContent');
     if(mod.render) contentBox.innerHTML = mod.render({});
     if(mod.init && typeof mod.init === 'function') await mod.init({});
 }
+window.addEventListener('popstate', e => {
+    const id = (e.state && e.state.module) || new URLSearchParams(location.search).get('module') || 'book';
+    if(currentModuleId !== id) openModule(id, { history: false });
+});
 
 /* ===== 历史书模块 ===== */
 registerModule({
@@ -1249,12 +1264,15 @@ async function addComment(postId){
     const input = document.getElementById(`commentContent-${postId}`);
     const content = input.value.trim();
     if(!content) return alert('请输入评论内容');
-    await supabaseRequest('comments','POST',{
+    const res = await supabaseRequest('comments','POST',{
         post_id: postId,
         nickname: loginUser.nickname,
-        content,
-        user_id: loginUser.id
+        content
     });
+    if(!Array.isArray(res) || res.length === 0){
+        alert('评论发送失败，请重试');
+        return;
+    }
     await loadPosts();
 }
 async function likePost(id){
@@ -1760,13 +1778,16 @@ function startIntro(cfg){
     const suppressed = params.get('intro') === '0';
     const ref = document.referrer || '';
     const fromInternalPage = ref.startsWith(location.origin);
-    if(suppressed || (fromInternalPage && !forced)){
+    // 同一标签页内只播一次：刷新、后退重载都不再重播
+    const played = sessionStorage.getItem('introPlayed') === '1';
+    if(suppressed || (!forced && played) || (!forced && fromInternalPage)){
         if(screen) screen.remove();
         const black = document.getElementById('introFade');
         if(black) black.remove();
         document.body.style.overflow = '';
         return;
     }
+    try{ sessionStorage.setItem('introPlayed', '1'); }catch(e){}
     document.body.style.overflow = 'hidden';
     const cfg = await fetchIntroConfig();
     startIntro(cfg);
@@ -1788,7 +1809,7 @@ async function initApp(){
     }
     await registerOnline();
     const fromUrl = new URLSearchParams(location.search).get('module');
-    openModule(modules[fromUrl] ? fromUrl : 'book');
+    openModule(modules[fromUrl] ? fromUrl : 'book', { replace: true });
 }
 window.indexOpenModule = openModule;
 window.addEventListener('DOMContentLoaded', initApp);
