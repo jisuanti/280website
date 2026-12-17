@@ -61,10 +61,10 @@ button:disabled{background:#bdbdbd;cursor:not-allowed;box-shadow:none;}
     <div class="tip">已有账号？<a href="login.html">前往登录</a></div>
 </div>
 
+<script src="auth.js"></script>
 <script>
 const SUPABASE_URL = 'https://gbktpjnitqpwomcprrol.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdia3Rwam5pdHFwd29tY3Bycm9sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MTk2NDIsImV4cCI6MjA5ODk5NTY0Mn0.TIp9NAdDRZrI16Jq_no7Ga9EpX7ooc6b5Ck7r-sNqww';
-
 async function api(table, method, body){
     const opt = {
         method,
@@ -78,29 +78,29 @@ async function api(table, method, body){
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, opt);
     return await res.json();
 }
-
 document.getElementById('regBtn').onclick = async () => {
     const username = document.getElementById('regUser').value.trim();
     const password = document.getElementById('regPwd').value.trim();
     const nickname = document.getElementById('regNick').value.trim();
     if (!username || !password || !nickname) return alert('所有项目不能为空！');
-
     // 查询账号是否重复
     const exist = await api('users', 'GET');
     const find = Array.isArray(exist) && exist.find(u => u.username === username);
     if (find) return alert('该账号已被注册！');
-
+    // 密码加密存储（SHA-256 + 随机盐），不再保存明文
+    let storedPassword;
+    try { storedPassword = await hashPassword(password); }
+    catch (err) { return alert(err.message); }
     // 创建用户，last_modify_info 留空，首次无冷却
     await api('users', 'POST', {
         username,
-        password,
+        password: storedPassword,
         nickname,
         avatar: '',
         last_modify_info: null
     });
     alert('注册成功！跳转到登录页');
     location.href = 'login.html';
-};
-</script>
+};</script>
 </body>
 </html>
