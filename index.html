@@ -315,6 +315,30 @@ textarea.big{min-height:200px;}
     pointer-events:none;opacity:0;transition:opacity 1.2s ease;text-shadow:0 2px 10px rgba(0,0,0,0.6);
 }
 .intro-skip.show{opacity:1;}
+.intro-clock{
+    position:absolute;left:50%;top:calc(max(30px,6vh) + env(safe-area-inset-top,0px));transform:translateX(-50%);
+    z-index:4;width:92vw;max-width:760px;text-align:center;pointer-events:none;
+    opacity:0;transition:opacity 1.8s ease;
+}
+.intro-clock.show{opacity:1;}
+.intro-clock-time{
+    font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+    font-size:clamp(34px,6vw,54px);font-weight:300;line-height:1.1;
+    letter-spacing:0.14em;text-indent:0.14em;
+    color:rgba(246,249,253,0.94);
+    font-variant-numeric:tabular-nums;
+    text-shadow:0 0 26px rgba(170,200,245,0.4),0 2px 16px rgba(0,0,0,0.7);
+}
+.intro-clock-lines{margin-top:10px;display:flex;flex-direction:column;gap:4px;align-items:center;}
+.intro-clock-lines:not(:empty)::before{
+    content:"";display:block;width:26px;height:1px;margin:0 auto 10px;
+    background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,0.55),rgba(255,255,255,0));
+}
+.intro-clock-line{
+    font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+    font-size:clamp(12px,1.5vw,15px);letter-spacing:0.24em;text-indent:0.24em;line-height:1.75;
+    color:rgba(232,240,250,0.78);text-shadow:0 2px 12px rgba(0,0,0,0.65);
+}
 .intro-line{
     position:absolute;left:50%;top:50%;
     transform:translate(-50%,-50%) scale(1.08);
@@ -444,6 +468,10 @@ textarea.big{min-height:200px;}
     <div class="intro-fog" id="introFog"></div>
     <canvas id="mistCanvas"></canvas>
     <canvas id="rainCanvas"></canvas>
+    <div class="intro-clock" id="introClock">
+        <div class="intro-clock-time" id="introClockTime"></div>
+        <div class="intro-clock-lines" id="introClockLines"></div>
+    </div>
     <div class="intro-lines" id="introLines"></div>
     <div class="intro-skip" id="introSkip">点击任意处跳过</div>
     <div class="intro-enter" id="introEnter">轻触进入</div>
@@ -1348,6 +1376,7 @@ window.runActivateCode = async function(){
 const INTRO_CACHE_KEY = 'intro_config_cache';
 const INTRO_DEFAULT = {
     lines: ['所有的词语，都是雨的旋律', '在波纹之中回荡着的，是人的梦', '透过未知的梦境，我们终将理解……'],
+    clockLines: ['欢迎来到 280 班'],
     interval: 3,
     cover: '',
     music: '',
@@ -1365,6 +1394,8 @@ function normalizeIntroConfig(raw){
     const arr = Array.isArray(cfg.lines) ? cfg.lines : String(cfg.lines || '').split('\n');
     cfg.lines = arr.map(s => String(s).trim()).filter(Boolean).slice(0, 20);
     if(cfg.lines.length === 0) cfg.lines = INTRO_DEFAULT.lines.slice();
+    cfg.clockLines = (Array.isArray(cfg.clockLines) ? cfg.clockLines : String(cfg.clockLines || '').split('\n'))
+        .map(s => String(s).trim()).filter(Boolean).slice(0, 5);
     cfg.interval = Math.min(30, Math.max(1, Number(cfg.interval) || 3));
     cfg.cover = String(cfg.cover || '').trim() || INTRO_DEFAULT.cover;
     cfg.music = String(cfg.music || '').trim();
@@ -1602,6 +1633,30 @@ function startIntro(cfg){
     const cover = scene.cover;
     const sceneLines = scene.lines && scene.lines.length ? scene.lines : cfg.lines;
 
+    // 顶部时间 + 时间下方文字（文字在后台「开屏设置」里调整）
+    const clockEl = document.getElementById('introClock');
+    const clockTimeEl = document.getElementById('introClockTime');
+    const clockLinesEl = document.getElementById('introClockLines');
+    let clockTimer = null;
+    if(clockEl && clockTimeEl){
+        const updateClock = () => {
+            const now = new Date();
+            clockTimeEl.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        };
+        updateClock();
+        clockTimer = setInterval(updateClock, 15000);
+        if(clockLinesEl){
+            clockLinesEl.innerHTML = '';
+            (cfg.clockLines || []).forEach(t => {
+                const el = document.createElement('div');
+                el.className = 'intro-clock-line';
+                el.textContent = t;
+                clockLinesEl.appendChild(el);
+            });
+        }
+        requestAnimationFrame(() => clockEl.classList.add('show'));
+    }
+
     if(cover){
         const coverUrl = `url("${cover.replace(/"/g, '%22')}")`;
         bg.style.backgroundImage = coverUrl;
@@ -1748,6 +1803,7 @@ function startIntro(cfg){
         entered = true;
         phase = 'done';
         timers.forEach(clearTimeout);
+        if(clockTimer) clearInterval(clockTimer);
         stopMusic();
         document.body.style.overflow = '';
         // 先黑屏，再切到界面
