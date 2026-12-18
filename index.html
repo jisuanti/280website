@@ -255,10 +255,18 @@ textarea.big{min-height:200px;}
 .activate-input-wrap{display:flex;gap:8px;margin:16px 0;}
 .activate-input-wrap input{flex:1;}
 
+/* ---- 开屏统一字体：寒蝉全圆体（与 milthm.com 一致，SIL OFL 1.1） ---- */
+@font-face{
+    font-family:"ChillRoundF";
+    src:url("fonts/ChillRoundF-web.woff2") format("woff2");
+    font-weight:400;font-style:normal;font-display:swap;
+}
+
 /* ---- 进入动画 ---- */
 #introScreen{
     position:fixed;inset:0;z-index:9999;background:#05070a;overflow:hidden;cursor:default;
     transition:opacity 1s ease;
+    font-family:"ChillRoundF","PingFang SC","Microsoft YaHei",sans-serif;
 }
 #introScreen.ready{cursor:pointer;}
 .intro-bg{
@@ -328,14 +336,14 @@ textarea.big{min-height:200px;}
     transition:opacity .5s ease, transform .6s ease, filter .5s ease;}
 /* Windows 11 锁屏风格：居中、大号 Segoe UI、下方一行小字 */
 .intro-clock-time{
-    font-family:"Segoe UI Variable Display","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-family:"ChillRoundF","Segoe UI",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
     font-size:clamp(58px,9.4vw,104px);font-weight:600;line-height:1;letter-spacing:-0.015em;
     color:#fff;font-variant-numeric:tabular-nums;
     text-shadow:0 2px 24px rgba(0,0,0,0.45),0 0 2px rgba(255,255,255,0.12);
 }
 .intro-clock-lines{margin-top:8px;display:flex;flex-direction:column;gap:2px;align-items:center;}
 .intro-clock-line{
-    font-family:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-family:"ChillRoundF","Segoe UI",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
     font-size:clamp(13px,1.5vw,17px);font-weight:400;letter-spacing:0.06em;line-height:1.6;
     color:rgba(255,255,255,0.92);text-shadow:0 1px 10px rgba(0,0,0,0.55);
 }
@@ -343,7 +351,7 @@ textarea.big{min-height:200px;}
     position:absolute;left:50%;top:50%;
     transform:translate(-50%,-50%) scale(1.08);
     max-width:92vw;text-align:center;line-height:1.9;
-    font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+    font-family:"ChillRoundF","PingFang SC","Microsoft YaHei",sans-serif;
     font-size:clamp(17px,2.2vw,27px);
     letter-spacing:0.15em;text-indent:0.15em;
     color:rgba(246,249,253,0.96);
@@ -459,6 +467,7 @@ textarea.big{min-height:200px;}
 }
 </style>
 <link rel="stylesheet" href="site-nav.css">
+<link rel="preload" href="fonts/ChillRoundF-web.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 <div class="intro-fade" id="introFade"></div>
