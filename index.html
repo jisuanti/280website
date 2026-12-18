@@ -17,7 +17,7 @@
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{min-height:100%;}
 body{
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-family:"ChillRoundF",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
     color:#2c2c2c;line-height:1.6;
     background:
         radial-gradient(circle at 10% 10%, #f6e7d6 0%, transparent 45%),
@@ -1861,9 +1861,11 @@ function startIntro(cfg){
     const suppressed = params.get('intro') === '0';
     const ref = document.referrer || '';
     const fromInternalPage = ref.startsWith(location.origin);
-    // 同一标签页内只播一次：刷新、后退重载都不再重播
+    // 主动刷新主站时重播开屏；板块间跳转、站内返回不重播
     const played = sessionStorage.getItem('introPlayed') === '1';
-    if(suppressed || (!forced && played) || (!forced && fromInternalPage)){
+    const navEntry = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    const isReload = !!(navEntry && navEntry.type === 'reload');
+    if(suppressed || (!forced && !isReload && (played || fromInternalPage))){
         if(screen) screen.remove();
         const black = document.getElementById('introFade');
         if(black) black.remove();

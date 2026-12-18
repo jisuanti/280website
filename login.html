@@ -5,13 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>账号登录</title>
 <style>
+/* 全站统一字体：寒蝉全圆体（SIL OFL 1.1） */
+@font-face{
+    font-family:"ChillRoundF";
+    src:url("fonts/ChillRoundF-web.woff2") format("woff2");
+    font-weight:400;font-style:normal;font-display:swap;
+}
 :root{
     --glass-bg: rgba(255,255,255,0.6);
     --glass-border: rgba(255,255,255,0.7);
     --glass-shadow: 0 8px 40px rgba(31,38,135,0.10);
     --glass-blur: saturate(180%) blur(20px);
 }
-*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
+*{margin:0;padding:0;box-sizing:border-box;font-family:"ChillRoundF",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
 body{
     min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;
     background:
