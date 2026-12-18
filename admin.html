@@ -125,6 +125,10 @@ button:active{transform:translateY(0);}
 .schedule-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
 .schedule-tools input[type=file]{width:130px;padding:6px;font-size:0.85em;}
 .schedule-tools button{padding:8px 12px;font-size:0.85em;}
+.role-badge{display:inline-block;margin-left:8px;font-size:0.72em;font-weight:400;padding:2px 10px;border-radius:12px;vertical-align:middle;}
+.role-badge.owner{color:#8d6e63;background:rgba(255,204,128,0.4);border:1px solid rgba(255,204,128,0.9);}
+.role-badge.adm{color:#8d6e63;background:rgba(255,204,128,0.25);border:1px solid rgba(255,204,128,0.7);}
+.role-badge.ban{color:#c62828;background:rgba(224,91,91,0.12);border:1px solid rgba(224,91,91,0.4);}
 .tip-ok{color:#2e7d32;}
 .tip-err{color:#c62828;}
 pre{
@@ -207,6 +211,7 @@ pre{
         <div class="tab" data-target="tab-share">📸日常分享管理</div>
         <div class="tab" data-target="tab-activate">🔢激活数字管理</div>
         <div class="tab" data-target="tab-intro">开屏设置</div>
+        <div class="tab" data-target="tab-users" id="tabUsersBtn" style="display:none;">👑用户管理</div>
     </div>
     <!-- ========== 1.历史书章节管理 ========== -->
     <div class="panel show" id="tab-chapter">
@@ -365,6 +370,12 @@ pre{
         </div>
         <div class="intro-note" id="introSaveTip"></div>
     </div>
+    <!-- ==========11.用户管理（总管理员）========== -->
+    <div class="panel" id="tab-users">
+        <h2>👑 用户管理（管理员任命 / 封禁）</h2>
+        <div class="intro-note">设为管理员的同学登录后免密码进后台，但不能任命他人或封禁用户；封禁后对方无法登录、已登录的会话也会失效。总管理员不可被撤销或封禁。</div>
+        <div id="userAdminList"></div>
+    </div>
 </div>
 </div>
 <script>
@@ -373,10 +384,18 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const ADMIN_PASSWORD = "280class";
 const EXTRA_PASSWORD = "hanliupiannuan";
 let canAccessActivatePanel = false;
+let adminCfg = { id: null, owner: null, admins: [], banned: [] };
+let isSuperAdmin = false;
 
 function enterAdmin(){
     document.getElementById("loginBox").style.display = "none";
     document.getElementById("adminMain").style.display = "block";
+    let uid = null;
+    try{ uid = (JSON.parse(localStorage.getItem('userInfo') || 'null') || {}).id; }catch(e){}
+    let pwdOk = false;
+    try{ pwdOk = sessionStorage.getItem('adminPwdOk') === '1'; }catch(e){}
+    isSuperAdmin = pwdOk || (uid !== null && uid !== undefined && adminCfg.owner !== null && String(uid) === String(adminCfg.owner));
+    document.getElementById('tabUsersBtn').style.display = isSuperAdmin ? '' : 'none';
     loadCurrentTabData();
 }
 function loginCheck(){
@@ -390,26 +409,34 @@ function loginCheck(){
     }
 }
 /* ---- 管理员免密进入：读取 admin_config 名单，匹配当前登录账号 ---- */
-async function fetchAdminList(){
+async function fetchAdminConfigFull(){
     try{
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions?status=eq.admin_config&select=content&limit=1`, {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions?status=eq.admin_config&select=id,content&limit=1`, {
             headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` },
             signal: AbortSignal.timeout(8000)
         });
-        if(!res.ok) return [];
+        if(!res.ok) return null;
         const rows = await res.json();
-        if(!Array.isArray(rows) || !rows[0]) return [];
+        if(!Array.isArray(rows) || !rows[0]) return null;
         const cfg = JSON.parse(rows[0].content);
-        return Array.isArray(cfg.admins) ? cfg.admins : [];
-    }catch(e){ return []; }
+        adminCfg = {
+            id: rows[0].id,
+            owner: (cfg.owner !== undefined ? cfg.owner : null),
+            admins: Array.isArray(cfg.admins) ? cfg.admins : [],
+            banned: Array.isArray(cfg.banned) ? cfg.banned : []
+        };
+        return adminCfg;
+    }catch(e){ return null; }
 }
 (async function autoAdminGate(){
     let uid = null;
     try{ uid = (JSON.parse(localStorage.getItem('userInfo') || 'null') || {}).id; }catch(e){}
     let ok = false;
     if(uid !== null && uid !== undefined){
-        const admins = await fetchAdminList();
-        ok = admins.some(x => String(x) === String(uid));
+        const cfg = await fetchAdminConfigFull();
+        ok = !!cfg
+            && cfg.admins.some(x => String(x) === String(uid))
+            && !cfg.banned.some(x => String(x) === String(uid));
     }
     if(ok){
         enterAdmin();
@@ -480,6 +507,7 @@ function loadCurrentTabData(){
         case "tab-share": loadShareAdminList(); break;
         case "tab-activate": loadActivateCodeList(); break;
         case "tab-intro": loadIntroSettings(); break;
+        case "tab-users": loadUserAdminList(); break;
     }
 }
 // ====================分册管理函数====================
@@ -1538,6 +1566,85 @@ async function saveIntroSettings(){
     }
 }
 
+/* ==================== 用户管理（总管理员专属） ==================== */
+async function saveAdminConfigRemote(){
+    const headers = {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json; charset=utf-8',
+        'Prefer': 'return=representation'
+    };
+    const body = JSON.stringify({
+        nickname: '系统配置（勿删）',
+        content: JSON.stringify({ owner: adminCfg.owner, admins: adminCfg.admins, banned: adminCfg.banned }),
+        status: 'admin_config'
+    });
+    if(adminCfg.id !== null){
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions?id=eq.${adminCfg.id}`, { method: 'PATCH', headers, body });
+        if(res.ok) return true;
+    }
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions`, { method: 'POST', headers, body });
+    if(res.ok){
+        const rows = await res.json();
+        if(Array.isArray(rows) && rows[0]) adminCfg.id = rows[0].id;
+        return true;
+    }
+    return false;
+}
+async function toggleAdminRole(uid){
+    if(!isSuperAdmin) return alert('只有总管理员可以任命管理员');
+    if(String(uid) === String(adminCfg.owner)) return alert('总管理员不能被撤销');
+    const removing = adminCfg.admins.some(x => String(x) === String(uid));
+    if(!confirm(removing ? '确定撤销该用户的管理员身份吗？TA 进后台将重新需要密码。' : '确定将该用户设为管理员吗？TA 登录后可以免密码进入后台。')) return;
+    const prev = adminCfg.admins.slice();
+    adminCfg.admins = removing ? adminCfg.admins.filter(x => String(x) !== String(uid)) : adminCfg.admins.concat([Number(uid)]);
+    if(!(await saveAdminConfigRemote())){ adminCfg.admins = prev; alert('保存失败，请检查网络后重试'); return; }
+    loadUserAdminList();
+}
+async function toggleBan(uid){
+    if(!isSuperAdmin) return alert('只有总管理员可以封禁用户');
+    if(String(uid) === String(adminCfg.owner)) return alert('总管理员不能被封禁');
+    const banning = !adminCfg.banned.some(x => String(x) === String(uid));
+    if(!confirm(banning ? '确定封禁该用户吗？TA 将无法登录，已登录的会话也会失效，管理员身份同时撤销。' : '确定解除该用户的封禁吗？')) return;
+    const prevB = adminCfg.banned.slice(), prevA = adminCfg.admins.slice();
+    if(banning){
+        adminCfg.banned = adminCfg.banned.concat([Number(uid)]);
+        adminCfg.admins = adminCfg.admins.filter(x => String(x) !== String(uid));
+    }else{
+        adminCfg.banned = adminCfg.banned.filter(x => String(x) !== String(uid));
+    }
+    if(!(await saveAdminConfigRemote())){ adminCfg.banned = prevB; adminCfg.admins = prevA; alert('保存失败，请检查网络后重试'); return; }
+    loadUserAdminList();
+}
+async function loadUserAdminList(){
+    const wrap = document.getElementById('userAdminList');
+    wrap.innerHTML = '<div class="info-text">正在加载用户…</div>';
+    await fetchAdminConfigFull();
+    const users = await supabaseRequest('users');
+    if(!Array.isArray(users) || users.length === 0){
+        wrap.innerHTML = '<div class="info-text">暂无注册用户</div>';
+        return;
+    }
+    wrap.innerHTML = users.map(u => {
+        const isOwner = String(u.id) === String(adminCfg.owner);
+        const adm = adminCfg.admins.some(x => String(x) === String(u.id));
+        const ban = adminCfg.banned.some(x => String(x) === String(u.id));
+        const badges = (isOwner ? '<span class="role-badge owner">⭐ 总管理员</span>' : '')
+            + (adm && !isOwner ? '<span class="role-badge adm">👑 管理员</span>' : '')
+            + (ban ? '<span class="role-badge ban">🚫 已封禁</span>' : '');
+        const btns = isOwner ? '' : '<div class="list-actions">'
+            + (adm ? `<button class="btn-default" onclick="toggleAdminRole(${Number(u.id)})">撤销管理员</button>`
+                   : `<button class="btn-primary" onclick="toggleAdminRole(${Number(u.id)})">设为管理员</button>`)
+            + (ban ? `<button class="btn-success" onclick="toggleBan(${Number(u.id)})">解除封禁</button>`
+                   : `<button class="btn-danger" onclick="toggleBan(${Number(u.id)})">封禁用户</button>`)
+            + '</div>';
+        return `<div class="list-item">
+            <h4>${escapeHtml(u.nickname || '匿名用户')}${badges}</h4>
+            <div class="info-text">用户ID：${escapeHtml(u.id)}　账号：${escapeHtml(u.username || '')}</div>
+            ${btns}
+        </div>`;
+    }).join('');
+}
 function escapeHtml(str){
     if(!str) return "";
     return String(str)

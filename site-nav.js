@@ -122,6 +122,24 @@
     async function syncUser(){
         if(!user) return null;
         try{
+            // 被封禁的账号：立即清除登录态并提示
+            try{
+                const cfgRes = await fetch(`${SUPABASE_URL}/rest/v1/submissions?status=eq.admin_config&select=content&limit=1`, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
+                if(cfgRes.ok){
+                    const cfgRows = await cfgRes.json();
+                    if(Array.isArray(cfgRows) && cfgRows[0]){
+                        const cfg = JSON.parse(cfgRows[0].content);
+                        if(Array.isArray(cfg.banned) && cfg.banned.some(x => String(x) === String(user.id))){
+                            localStorage.removeItem('userInfo');
+                            user = null;
+                            renderUser();
+                            alert('你的账号已被封禁');
+                            location.href = 'index.html';
+                            return null;
+                        }
+                    }
+                }
+            }catch(e){}
             const res = await fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(user.id)}&select=id,nickname,avatar`, { headers: HEADERS });
             if(!res.ok) return user;
             const rows = await res.json();

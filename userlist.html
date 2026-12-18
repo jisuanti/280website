@@ -73,6 +73,7 @@ h1{margin-bottom:20px;color:#3e2723;}
 }
 .empty{color:#999;padding:30px 0;text-align:center;}
 .adm-badge{display:inline-block;margin-left:8px;font-size:0.78em;color:#8d6e63;background:rgba(255,204,128,0.35);border:1px solid rgba(255,204,128,0.8);padding:2px 10px;border-radius:12px;vertical-align:middle;}
+.adm-badge.ban{color:#c62828;background:rgba(224,91,91,0.12);border-color:rgba(224,91,91,0.4);}
 .adm-btn{margin-left:auto;flex-shrink:0;padding:8px 16px;border:none;border-radius:14px;cursor:pointer;font-size:0.88em;font-family:inherit;transition:.2s;}
 .adm-btn:hover{transform:translateY(-1px);filter:brightness(1.05);}
 .adm-btn.grant{background:#8d6e63;color:#fff;box-shadow:0 4px 12px rgba(141,110,99,0.3);}
@@ -101,6 +102,8 @@ const SUPABASE_URL = 'https://gbktpjnitqpwomcprrol.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdia3Rwam5pdHFwd29tY3Bycm9sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MTk2NDIsImV4cCI6MjA5ODk5NTY0Mn0.TIp9NAdDRZrI16Jq_no7Ga9EpX7ooc6b5Ck7r-sNqww';
 let loginUser = null;
 let adminIds = [];
+let bannedIds = [];
+let ownerId = null;
 let canManageAdmins = false;
 let adminConfigId = null;
 
@@ -152,6 +155,8 @@ async function fetchAdminConfig(){
             adminConfigId = rows[0].id;
             const cfg = JSON.parse(rows[0].content);
             if(Array.isArray(cfg.admins)) adminIds = cfg.admins;
+            if(Array.isArray(cfg.banned)) bannedIds = cfg.banned;
+            if(cfg.owner !== undefined) ownerId = cfg.owner;
         }
     }catch(e){ console.warn('管理员名单读取失败', e); }
 }
@@ -176,8 +181,11 @@ async function saveAdminConfig(){
     return false;
 }
 function isAdmin(uid){ return adminIds.some(x => String(x) === String(uid)); }
+function isBanned(uid){ return bannedIds.some(x => String(x) === String(uid)); }
+function isOwner(uid){ return ownerId !== null && String(uid) === String(ownerId); }
 async function toggleAdmin(uid){
     uid = Number(uid);
+    if(isOwner(uid)){ alert('总管理员不能被撤销'); return; }
     const removing = isAdmin(uid);
     if(removing){
         const self = loginUser && String(loginUser.id) === String(uid);
@@ -199,14 +207,16 @@ async function loadUserList(){
         if(!Array.isArray(userArr) || userArr.length === 0){
             wrap.innerHTML = `<p class="empty">暂无注册用户</p>`; return;
         }
-        const tip = canManageAdmins ? `<p class="adm-tip">你是管理员，可以在这里把同学设为管理员（TA 登录后免密码进后台），也可以随时撤销。</p>` : '';
+        const tip = canManageAdmins ? `<p class="adm-tip">你是总管理员，可以在这里把同学设为管理员（TA 登录后免密码进后台），也可以随时撤销；封禁用户请到后台的「用户管理」。</p>` : '';
         wrap.innerHTML = tip + userArr.map(u => {
             const ava = u?.avatar || '';
             const nick = escapeHtml(u.nickname || '匿名用户');
             const uid = escapeHtml(u.id);
             const adm = isAdmin(u.id);
-            const badge = adm ? '<span class="adm-badge">👑 管理员</span>' : '';
-            const btn = canManageAdmins
+            const badge = (isOwner(u.id) ? '<span class="adm-badge">⭐ 总管理员</span>'
+                : (adm ? '<span class="adm-badge">👑 管理员</span>' : ''))
+                + (isBanned(u.id) ? '<span class="adm-badge ban">🚫 已封禁</span>' : '');
+            const btn = (canManageAdmins && !isOwner(u.id))
                 ? (adm
                     ? `<button class="adm-btn revoke" onclick="toggleAdmin(${Number(u.id)})">撤销管理员</button>`
                     : `<button class="adm-btn grant" onclick="toggleAdmin(${Number(u.id)})">设为管理员</button>`)
@@ -235,7 +245,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     await fetchAdminConfig();
     let pwdOk = false;
     try{ pwdOk = sessionStorage.getItem('adminPwdOk') === '1'; }catch(e){}
-    canManageAdmins = pwdOk || !!(loginUser && isAdmin(loginUser.id));
+    canManageAdmins = pwdOk || !!(loginUser && isOwner(loginUser.id));
     loadUserList();
 });
 </script>
