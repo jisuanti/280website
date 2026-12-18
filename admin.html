@@ -11,160 +11,152 @@
     src:url("fonts/ChillRoundF-web.woff2") format("woff2");
     font-weight:400;font-style:normal;font-display:swap;
 }
+:root{
+    --glass-bg: rgba(255,255,255,0.55);
+    --glass-border: rgba(255,255,255,0.65);
+    --glass-shadow: 0 8px 32px rgba(31,38,135,0.10);
+    --glass-blur: saturate(180%) blur(20px);
+    --brown: #3e2723;
+    --accent: #8d6e63;
+}
 *{margin:0;padding:0;box-sizing:border-box;}
 body{
-    font-family:"ChillRoundF","Microsoft YaHei",sans-serif;
-    background:#f4f1eb;
-    color:#333;
-    line-height:1.6;
+    font-family:"ChillRoundF",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#2c2c2c;line-height:1.6;min-height:100vh;
+    background:
+        radial-gradient(circle at 10% 10%, #f6e7d6 0%, transparent 45%),
+        radial-gradient(circle at 90% 20%, #e0ecf5 0%, transparent 45%),
+        radial-gradient(circle at 50% 100%, #ede0d1 0%, transparent 55%),
+        linear-gradient(135deg, #f0e9df 0%, #e8dfd3 100%);
+    background-attachment:fixed;
 }
 header{
-    background:#3e2723;
-    color:#fff;
-    padding:14px 20px;
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    box-shadow:0 2px 8px rgba(0,0,0,0.15);
+    position:sticky;top:0;z-index:100;color:#fff;
+    background:rgba(62,39,35,0.55);
+    backdrop-filter:var(--glass-blur);
+    -webkit-backdrop-filter:var(--glass-blur);
+    border-bottom:1px solid rgba(255,255,255,0.12);
+    box-shadow:0 4px 24px rgba(0,0,0,0.10);
+    padding:12px 20px;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
 }
-header h1{font-size:1.4em;}
+header h1{font-size:1.25em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 header a{
-    color:#ffcc80;
-    text-decoration:none;
-    border:1px solid #ffcc80;
-    padding:6px 14px;
-    border-radius:20px;
+    color:#ffcc80;text-decoration:none;font-size:0.9em;
+    border:1px solid rgba(255,204,128,0.7);
+    padding:6px 14px;border-radius:20px;white-space:nowrap;flex-shrink:0;transition:.2s;
 }
-header a:hover{background:#ffcc80;color:#3e2723;}
-.container{
-    max-width:1240px;
-    margin:24px auto;
-    padding:0 16px;
-}
-.tab-bar{
-    display:flex;
-    gap:8px;
-    margin-bottom:20px;
-    flex-wrap:wrap;
-}
+header a:hover{background:#ffcc80;color:var(--brown);}
+.container{max-width:1240px;margin:24px auto;padding:0 16px;}
+.tab-bar{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
 .tab{
-    padding:10px 16px;
-    background:#fff;
-    border-radius:8px;
-    cursor:pointer;
-    border:1px solid #ddd;
-    user-select:none;
+    padding:9px 18px;border-radius:22px;cursor:pointer;user-select:none;
+    background:rgba(255,255,255,0.5);
+    border:1px solid rgba(255,255,255,0.7);
+    color:#5d4037;font-size:0.95em;transition:.2s;
+    backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
 }
+.tab:hover{background:rgba(255,255,255,0.8);transform:translateY(-1px);}
 .tab.active{
-    background:#8d6e63;
-    color:#fff;
-    border-color:#8d6e63;
+    background:var(--accent);color:#fff;border-color:var(--accent);
+    box-shadow:0 4px 14px rgba(141,110,99,0.35);
 }
 .panel{
-    background:#fff;
-    border-radius:12px;
-    padding:24px;
-    box-shadow:0 2px 12px rgba(0,0,0,0.08);
+    background:var(--glass-bg);
+    backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+    border:1px solid var(--glass-border);
+    border-radius:22px;padding:26px;
+    box-shadow:var(--glass-shadow);
     display:none;
 }
 .panel.show{display:block;}
 h2{
-    margin-bottom:18px;
-    color:#3e2723;
-    padding-bottom:10px;
-    border-bottom:2px solid #d7ccc8;
+    margin-bottom:18px;color:var(--brown);
+    padding-bottom:10px;font-size:1.25em;
+    border-bottom:2px solid rgba(141,110,99,0.22);
 }
-label{
-    display:block;
-    margin:14px 0 6px;
-    font-weight:600;
-}
+label{display:block;margin:14px 0 6px;font-weight:600;color:#5d4037;}
 input,textarea,select{
-    width:100%;
-    padding:12px;
-    border:1px solid #ddd;
-    border-radius:8px;
-    font-size:1em;
-    font-family:inherit;
+    width:100%;padding:11px 14px;
+    border:1px solid rgba(255,255,255,0.85);
+    border-radius:12px;font-size:1em;font-family:inherit;
+    background:rgba(255,255,255,0.7);outline:none;transition:.2s;color:#2c2c2c;
+}
+input:focus,textarea:focus,select:focus{
+    border-color:var(--accent);background:rgba(255,255,255,0.9);
+    box-shadow:0 0 0 3px rgba(141,110,99,0.15);
 }
 textarea{min-height:100px;resize:vertical;}
 textarea.big{min-height:220px;}
-.btns{
-    margin-top:20px;
-    display:flex;
-    gap:12px;
-    flex-wrap:wrap;
-}
+.btns{margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
 button{
-    padding:10px 22px;
-    border:none;
-    border-radius:8px;
-    cursor:pointer;
-    font-size:1em;
+    padding:10px 22px;border:none;border-radius:14px;cursor:pointer;
+    font-size:1em;font-family:inherit;transition:.2s;
 }
-.btn-primary{background:#8d6e63;color:#fff;}
-.btn-success{background:#43a047;color:#fff;}
-.btn-danger{background:#c62828;color:#fff;}
-.btn-default{background:#bbbbbb;color:#fff;}
+button:hover{transform:translateY(-1px);filter:brightness(1.05);}
+button:active{transform:translateY(0);}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(141,110,99,0.3);}
 .btn-primary:hover{background:#6d4c41;}
+.btn-success{background:#4caf50;color:#fff;}
+.btn-danger{background:#e05b5b;color:#fff;}
+.btn-default{background:rgba(141,110,99,0.14);color:#5d4037;border:1px solid rgba(141,110,99,0.25);}
+.btn-default:hover{background:rgba(141,110,99,0.24);}
 .list-item{
-    background:#f9f9f9;
-    padding:16px;
-    border-radius:8px;
-    margin-bottom:12px;
+    background:rgba(255,255,255,0.45);
+    border:1px solid rgba(255,255,255,0.7);
+    padding:16px;border-radius:16px;margin-bottom:12px;transition:.2s;
 }
-.list-item h4{margin-bottom:6px;color:#3e2723;}
+.list-item:hover{background:rgba(255,255,255,0.65);box-shadow:0 4px 20px rgba(31,38,135,0.08);}
+.list-item h4{margin-bottom:6px;color:var(--brown);}
 .list-actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;}
-.info-text{color:#666;margin:10px 0;}
-.intro-note{color:#666;font-size:0.9em;margin:6px 0 12px;line-height:1.7;}
-.cover-preview{max-width:360px;width:100%;border-radius:10px;margin-top:12px;display:none;border:1px solid #ddd;}
+.list-actions button{padding:8px 16px;font-size:0.9em;}
+.info-text{color:#6d6d6d;margin:10px 0;}
+.intro-note{color:#7a6a5f;font-size:0.9em;margin:6px 0 12px;line-height:1.7;}
+.cover-preview{max-width:360px;width:100%;border-radius:14px;margin-top:12px;display:none;border:1px solid rgba(255,255,255,0.8);box-shadow:0 4px 18px rgba(31,38,135,0.12);}
 .schedule-row{
-    display:grid;
-    grid-template-columns:110px 110px minmax(180px,1fr) auto;
+    display:grid;grid-template-columns:110px 110px minmax(180px,1fr) auto;
     gap:8px;align-items:center;
-    background:#f9f9f9;border:1px solid #eee;border-radius:8px;
-    padding:10px;margin-bottom:10px;
+    background:rgba(255,255,255,0.45);
+    border:1px solid rgba(255,255,255,0.7);
+    border-radius:14px;padding:12px;margin-bottom:10px;
 }
 .schedule-row input{padding:9px;}
-.schedule-row .sched-lines{grid-column:1 / -1;padding:9px;border:1px solid #ddd;border-radius:6px;font-family:inherit;font-size:0.92em;resize:vertical;}
+.schedule-row .sched-lines{grid-column:1 / -1;padding:9px;border:1px solid rgba(255,255,255,0.85);border-radius:10px;font-family:inherit;font-size:0.92em;resize:vertical;}
 .schedule-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
 .schedule-tools input[type=file]{width:130px;padding:6px;font-size:0.85em;}
 .schedule-tools button{padding:8px 12px;font-size:0.85em;}
 .tip-ok{color:#2e7d32;}
 .tip-err{color:#c62828;}
+pre{
+    background:rgba(62,39,35,0.06);
+    border:1px solid rgba(141,110,99,0.12);
+    padding:12px;border-radius:10px;
+    white-space:pre-wrap;max-height:300px;overflow:auto;margin:8px 0;
+    font-family:inherit;
+}
+/* 登录弹窗 */
+.login-wrap{
+    position:fixed;inset:0;
+    background:rgba(30,20,18,0.45);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    display:flex;align-items:center;justify-content:center;z-index:999;
+}
+.login-box{
+    background:rgba(255,255,255,0.82);
+    backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+    border:1px solid rgba(255,255,255,0.9);
+    padding:32px;border-radius:22px;width:min(90%,420px);
+    box-shadow:0 16px 48px rgba(31,38,135,0.22);
+}
+.login-box h2{border-bottom:none;padding-bottom:0;margin-bottom:10px;}
 @media(max-width:768px){
     .schedule-row{grid-template-columns:1fr 1fr;}
     .schedule-row .schedule-cover{grid-column:1 / -1;}
     .schedule-tools{grid-column:1 / -1;}
-}
-pre{
-    background:#efefef;
-    padding:10px;
-    border-radius:6px;
-    white-space:pre-wrap;
-    max-height:300px;
-    overflow:auto;
-    margin:8px 0;
-}
-/* 登录弹窗样式 */
-.login-wrap{
-    position:fixed;
-    inset:0;
-    background:rgba(0,0,0,0.6);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    z-index:999;
-}
-.login-box{
-    background:#fff;
-    padding:32px;
-    border-radius:12px;
-    width:min(90%,420px);
-}
-@media(max-width:768px){
     .tab-bar{gap:6px;}
     .tab{padding:8px 12px;font-size:0.9em;}
+    .panel{padding:16px;}
+    header h1{font-size:1.05em;}
 }
 </style>
 </head>
@@ -172,13 +164,17 @@ pre{
 <!-- 主管理员登录界面 -->
 <div class="login-wrap" id="loginBox">
     <div class="login-box">
-        <h2>管理员登录</h2>
-        <label>请输入管理密码</label>
-        <input type="password" id="adminPwd" placeholder="输入密码">
-        <div class="btns">
-            <button class="btn-primary" onclick="loginCheck()">登录后台</button>
+        <h2>⚙️ 管理员登录</h2>
+        <p class="info-text" id="gateLoading">正在验证管理员身份…</p>
+        <div id="pwdForm" style="display:none;">
+            <label>请输入管理密码</label>
+            <input type="password" id="adminPwd" placeholder="输入密码">
+            <div class="btns">
+                <button class="btn-primary" onclick="loginCheck()">登录后台</button>
+            </div>
+            <p class="info-text" id="loginTip" style="color:#c62828;display:none;">密码错误，请重试</p>
+            <p class="intro-note" style="margin-top:14px;">提示：已被设为管理员的账号登录后访问本页可免密码直接进入。</p>
         </div>
-        <p class="info-text" id="loginTip" style="color:red;display:none;">密码错误，请重试</p>
     </div>
 </div>
 <!--激活数字模块独立密码弹窗 -->
@@ -378,17 +374,50 @@ const ADMIN_PASSWORD = "280class";
 const EXTRA_PASSWORD = "hanliupiannuan";
 let canAccessActivatePanel = false;
 
+function enterAdmin(){
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("adminMain").style.display = "block";
+    loadCurrentTabData();
+}
 function loginCheck(){
     const input = document.getElementById("adminPwd").value;
     const tip = document.getElementById("loginTip");
     if(input === ADMIN_PASSWORD){
-        document.getElementById("loginBox").style.display = "none";
-        document.getElementById("adminMain").style.display = "block";
-        loadCurrentTabData();
+        try{ sessionStorage.setItem("adminPwdOk", "1"); }catch(e){}
+        enterAdmin();
     }else{
         tip.style.display = "block";
     }
 }
+/* ---- 管理员免密进入：读取 admin_config 名单，匹配当前登录账号 ---- */
+async function fetchAdminList(){
+    try{
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions?status=eq.admin_config&select=content&limit=1`, {
+            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` },
+            signal: AbortSignal.timeout(8000)
+        });
+        if(!res.ok) return [];
+        const rows = await res.json();
+        if(!Array.isArray(rows) || !rows[0]) return [];
+        const cfg = JSON.parse(rows[0].content);
+        return Array.isArray(cfg.admins) ? cfg.admins : [];
+    }catch(e){ return []; }
+}
+(async function autoAdminGate(){
+    let uid = null;
+    try{ uid = (JSON.parse(localStorage.getItem('userInfo') || 'null') || {}).id; }catch(e){}
+    let ok = false;
+    if(uid !== null && uid !== undefined){
+        const admins = await fetchAdminList();
+        ok = admins.some(x => String(x) === String(uid));
+    }
+    if(ok){
+        enterAdmin();
+    }else{
+        document.getElementById("gateLoading").style.display = "none";
+        document.getElementById("pwdForm").style.display = "block";
+    }
+})();
 document.getElementById("adminPwd").addEventListener("keydown",e=>{
     if(e.key === "Enter") loginCheck();
 })

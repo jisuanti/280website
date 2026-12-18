@@ -72,6 +72,12 @@ h1{margin-bottom:20px;color:#3e2723;}
     background:rgba(141,110,99,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden;
 }
 .empty{color:#999;padding:30px 0;text-align:center;}
+.adm-badge{display:inline-block;margin-left:8px;font-size:0.78em;color:#8d6e63;background:rgba(255,204,128,0.35);border:1px solid rgba(255,204,128,0.8);padding:2px 10px;border-radius:12px;vertical-align:middle;}
+.adm-btn{margin-left:auto;flex-shrink:0;padding:8px 16px;border:none;border-radius:14px;cursor:pointer;font-size:0.88em;font-family:inherit;transition:.2s;}
+.adm-btn:hover{transform:translateY(-1px);filter:brightness(1.05);}
+.adm-btn.grant{background:#8d6e63;color:#fff;box-shadow:0 4px 12px rgba(141,110,99,0.3);}
+.adm-btn.revoke{background:rgba(224,91,91,0.12);color:#c62828;border:1px solid rgba(224,91,91,0.4);}
+.adm-tip{color:#7a6a5f;font-size:0.9em;margin:-8px 0 14px;}
 a{color:#8d6e63;text-decoration:none;}
 a:hover{text-decoration:underline;}
 @media (max-width:768px){
@@ -94,6 +100,9 @@ window.SITE_NAV_PAGE = '用户列表';
 const SUPABASE_URL = 'https://gbktpjnitqpwomcprrol.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdia3Rwam5pdHFwd29tY3Bycm9sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MTk2NDIsImV4cCI6MjA5ODk5NTY0Mn0.TIp9NAdDRZrI16Jq_no7Ga9EpX7ooc6b5Ck7r-sNqww';
 let loginUser = null;
+let adminIds = [];
+let canManageAdmins = false;
+let adminConfigId = null;
 
 function escapeHtml(str){
     if(str === null || str === undefined) return '';
@@ -131,6 +140,58 @@ async function supabaseRequest(table, method = 'GET', data = null, id = null){
         return await res.json();
     }catch(e){ console.error(e); return []; }
 }
+async function fetchAdminConfig(){
+    try{
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions?status=eq.admin_config&select=id,content&limit=1`, {
+            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` },
+            signal: AbortSignal.timeout(8000)
+        });
+        if(!res.ok) return;
+        const rows = await res.json();
+        if(Array.isArray(rows) && rows[0]){
+            adminConfigId = rows[0].id;
+            const cfg = JSON.parse(rows[0].content);
+            if(Array.isArray(cfg.admins)) adminIds = cfg.admins;
+        }
+    }catch(e){ console.warn('管理员名单读取失败', e); }
+}
+async function saveAdminConfig(){
+    const headers = {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json; charset=utf-8',
+        'Prefer': 'return=representation'
+    };
+    const body = JSON.stringify({ nickname: '系统配置（勿删）', content: JSON.stringify({ admins: adminIds }), status: 'admin_config' });
+    if(adminConfigId !== null){
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions?id=eq.${adminConfigId}`, { method: 'PATCH', headers, body });
+        if(res.ok) return true;
+    }
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/submissions`, { method: 'POST', headers, body });
+    if(res.ok){
+        const rows = await res.json();
+        if(Array.isArray(rows) && rows[0]) adminConfigId = rows[0].id;
+        return true;
+    }
+    return false;
+}
+function isAdmin(uid){ return adminIds.some(x => String(x) === String(uid)); }
+async function toggleAdmin(uid){
+    uid = Number(uid);
+    const removing = isAdmin(uid);
+    if(removing){
+        const self = loginUser && String(loginUser.id) === String(uid);
+        if(!confirm(self ? '撤销你自己的管理员身份后，将无法再管理管理员、进后台也要重新输密码，确定吗？' : '确定撤销该用户的管理员身份吗？')) return;
+    }else{
+        if(!confirm('确定将该用户设为管理员吗？TA 登录后可以免密码进入后台。')) return;
+    }
+    const next = removing ? adminIds.filter(x => String(x) !== String(uid)) : adminIds.concat([uid]);
+    const prev = adminIds.slice();
+    adminIds = next;
+    const ok = await saveAdminConfig();
+    if(!ok){ adminIds = prev; alert('保存失败，请检查网络后重试'); return; }
+    loadUserList();
+}
 async function loadUserList(){
     const wrap = document.getElementById('userListWrap');
     try{
@@ -138,17 +199,26 @@ async function loadUserList(){
         if(!Array.isArray(userArr) || userArr.length === 0){
             wrap.innerHTML = `<p class="empty">暂无注册用户</p>`; return;
         }
-        wrap.innerHTML = userArr.map(u => {
+        const tip = canManageAdmins ? `<p class="adm-tip">你是管理员，可以在这里把同学设为管理员（TA 登录后免密码进后台），也可以随时撤销。</p>` : '';
+        wrap.innerHTML = tip + userArr.map(u => {
             const ava = u?.avatar || '';
             const nick = escapeHtml(u.nickname || '匿名用户');
             const uid = escapeHtml(u.id);
+            const adm = isAdmin(u.id);
+            const badge = adm ? '<span class="adm-badge">👑 管理员</span>' : '';
+            const btn = canManageAdmins
+                ? (adm
+                    ? `<button class="adm-btn revoke" onclick="toggleAdmin(${Number(u.id)})">撤销管理员</button>`
+                    : `<button class="adm-btn grant" onclick="toggleAdmin(${Number(u.id)})">设为管理员</button>`)
+                : '';
             return `
             <div class="user-item">
                 ${ava ? `<img class="u-avatar" src="${escapeHtml(ava)}" alt="头像">` : `<div class="u-avatar">👤</div>`}
                 <div>
-                    <a href="profile.html?uid=${encodeURIComponent(u.id)}" style="font-size:1.1em;font-weight:600;">${nick}</a>
+                    <a href="profile.html?uid=${encodeURIComponent(u.id)}" style="font-size:1.1em;font-weight:600;">${nick}</a>${badge}
                     <div style="font-size:13px;color:#777;">用户ID：${uid}</div>
                 </div>
+                ${btn}
             </div>
             `;
         }).join('');
@@ -157,11 +227,15 @@ async function loadUserList(){
         wrap.innerHTML = `<p class="empty">用户列表加载失败</p>`;
     }
 }
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
     refreshUserStatus();
     if(window.SiteNav && loginUser){
         SiteNav.syncUser().then(u => { if(u) loginUser = u; });
     }
+    await fetchAdminConfig();
+    let pwdOk = false;
+    try{ pwdOk = sessionStorage.getItem('adminPwdOk') === '1'; }catch(e){}
+    canManageAdmins = pwdOk || !!(loginUser && isAdmin(loginUser.id));
     loadUserList();
 });
 </script>
